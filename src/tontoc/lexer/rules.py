@@ -80,6 +80,11 @@ class LexerRules(ABC):
         "package": "KW_PACKAGE",
         "import": "KW_IMPORT",
         "relation": "KW_RELATION",
+        "enum": "KW_ENUM",
+        "datatype": "KW_DATATYPE",
+        "specializes": "KW_SPECIALIZES",
+        "overlapping": "KW_OVERLAPPING",
+        "incomplete": "KW_INCOMPLETE",
         # -------------------------------------------------------------------------
         # Tipos de dados nativos
         # number, string, boolean, date, time, datetime
@@ -105,13 +110,10 @@ class LexerRules(ABC):
     # LISTA DE TOKENS (PLY)
     # =============================================================================
     tokens: ClassVar[list[str]] = [
-        # Palavra reservada com hífen
+        # Palavras reservadas especiais com hífen
         "KW_FUNCTIONAL_COMPLEXES",
         # Identificadores e tipos customizados
-        "CUSTOM_DATA_TYPE",
-        "INSTANCE_ID",
-        "CLASS_ID",
-        "RELATION_ID",
+        "ID",
         # Símbolos especiais e operadores de agregação
         "LBRACE",
         "RBRACE",
@@ -120,13 +122,10 @@ class LexerRules(ABC):
         "LBRACKET",
         "RBRACKET",
         "DOTDOT",
-        "DOT",
         "COMMA",
         "LINK",
         "AGGREGATION_LEFT",
         "AGGREGATION_RIGHT",
-        "SHARED_AGGREGATION_LEFT",
-        "SHARED_AGGREGATION_RIGHT",
         "ASTERISK",
         "AT",
         "COLON",
@@ -143,7 +142,7 @@ class LexerRules(ABC):
     # =============================================================================
     # SÍMBOLOS ESPECIAIS (trabalho-01.md e especificação oficial TONTO)
     # “{“, “}”, “(“, “)”, “[“, “]”, “..”, “.”, “,”, “--”, “<>--”, “--<>”,
-    # “<o>--”, “--<o>”, “*”, “@”, “:”
+    # “*”, “@”, “:”
     # =============================================================================
     t_LBRACE = r"\{"
     t_RBRACE = r"\}"
@@ -152,10 +151,7 @@ class LexerRules(ABC):
     t_LBRACKET = r"\["
     t_RBRACKET = r"\]"
     t_DOTDOT = r"\.\."
-    t_DOT = r"\."
     t_COMMA = r","
-    t_SHARED_AGGREGATION_LEFT = r"<o>--"
-    t_SHARED_AGGREGATION_RIGHT = r"--<o>"
     t_AGGREGATION_LEFT = r"<>--"
     t_AGGREGATION_RIGHT = r"--<>"
     t_LINK = r"--"
@@ -170,37 +166,8 @@ class LexerRules(ABC):
     # IDENTIFICADORES E CONVENÇÕES DE NOMENCLATURA (trabalho-01.md)
     # =============================================================================
 
-    # Novos tipos: iniciando com letra, sem números, sem sublinhado e terminando com "DataType"
-    # Ex: CPFDataType, PhoneNumberDataType
-    def t_CUSTOM_DATA_TYPE(self, t: Token) -> Token:
-        r"[a-zA-Z]+DataType(?![a-zA-Z0-9_])"
-        if t.value in self.reserved:
-            t.type = self.reserved[t.value]
-        return t
-
-    # Convenção para nomes de instâncias: iniciando com qualquer letra, podendo ter
-    # sublinhado como subcadeia própria e terminando com algum número inteiro.
-    # Ex: Planeta1, Planeta2, pizza03, pizza123
-    def t_INSTANCE_ID(self, t: Token) -> Token:
-        r"[a-zA-Z](?:[a-zA-Z0-9]|_(?=[a-zA-Z0-9]))*\d+(?![a-zA-Z0-9_])"
-        if t.value in self.reserved:
-            t.type = self.reserved[t.value]
-        return t
-
-    # Convenção para nomes de classes: iniciando com letra maiúscula, seguida por
-    # qualquer combinação de letras, ou tendo sublinhado como subcadeia própria, sem números.
-    # Ex: Person, Child, Church, University, Second_Baptist_Church
-    def t_CLASS_ID(self, t: Token) -> Token:
-        r"[A-Z](?:[a-zA-Z]|_(?=[a-zA-Z]))*Class(?![a-zA-Z0-9_])"
-        if t.value in self.reserved:
-            t.type = self.reserved[t.value]
-        return t
-
-    # Convenção para nomes de relações: começando com letra minúscula, seguida por
-    # qualquer combinação de letras, ou tendo sublinhado como subcadeia própria, sem números.
-    # Ex: has, hasParent, has_parent, isPartOf, is_part_of
-    def t_RELATION_ID(self, t: Token) -> Token:
-        r"[a-z](?:[a-zA-Z]|_(?=[a-zA-Z]))*(?![a-zA-Z0-9_])"
+    def t_ID(self, t: Token) -> Token:
+        r"[a-zA-Z](?:[a-zA-Z0-9]|_(?=[a-zA-Z0-9]))*(?![a-zA-Z0-9_])"
         if t.value in self.reserved:
             t.type = self.reserved[t.value]
         return t
