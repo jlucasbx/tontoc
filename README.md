@@ -1,6 +1,6 @@
 # tontoc
 
-*Front-end* de compilador para a linguagem **TONTO** (*Textual Ontology Language*), atualmente em desenvolvimento na fase do analisador léxico (*lexer*). Desenvolvido em **Python 3.14** utilizando a biblioteca **PLY** (*Python Lex-Yacc*).
+*Front-end* de compilador para a linguagem **TONTO** (*Textual Ontology Language*), integrando **analisador léxico**, **analisador sintático ascendente (LALR(1))** e **analisador semântico**. Desenvolvido em **Python 3.12+** utilizando a biblioteca **PLY** (*Python Lex-Yacc*).
 
 Projeto desenvolvido para a disciplina de **Compiladores** do Departamento de Computação do Centro de Ciências Exatas e Naturais (CCEN) da **Universidade Federal Rural do Semi-Árido (UFERSA)**, sob orientação do **Prof. Dr. Patrício de Alencar Silva**.
 
@@ -10,141 +10,150 @@ Projeto desenvolvido para a disciplina de **Compiladores** do Departamento de Co
 
 - [Visão Geral](#visão-geral)
 - [Vídeo de Apresentação](#vídeo-de-apresentação)
-- [Arquitetura do Analisador](#arquitetura-do-analisador)
+- [Arquitetura do Compilador](#arquitetura-do-compilador)
   - [Pipeline de Processamento](#pipeline-de-processamento)
   - [Separação de Responsabilidades](#separação-de-responsabilidades)
-  - [Decisões de Projeto e Estratégias Léxicas](#decisões-de-projeto-e-estratégias-léxicas)
+  - [Análise Semântica e Integridade Ontológica](#análise-semântica-e-integridade-ontológica)
+  - [Decisões de Projeto](#decisões-de-projeto)
+    - [1. Recuperação de Erros e Sincronização Sintática](#1-recuperação-de-erros-e-sincronização-sintática)
+    - [2. Validação de Identificadores na Camada Semântica](#2-validação-de-identificadores-na-camada-semântica)
 - [Estrutura do Repositório](#estrutura-do-repositório)
 - [Como Executar](#como-executar)
 - [Saídas e Relatórios Gerados](#saídas-e-relatórios-gerados)
-  - [1. Visão Analítica de Tokens](#1-visão-analítica-de-tokens)
-  - [2. Tabela de Síntese Estatística](#2-tabela-de-síntese-estatística)
-  - [3. Diagnóstico de Erros Contextual](#3-diagnóstico-de-erros-contextual)
-- [Conjunto de Testes e Validação](#conjunto-de-testes-e-validação)
+  - [1. Tabela de Síntese Sintática](#1-tabela-de-síntese-sintática)
+  - [2. Detalhamento dos Construtos (Quantos e Quais)](#2-detalhamento-dos-construtos-quantos-e-quais)
+  - [3. Relatório de Erros e Sugestões Contextualizadas](#3-relatório-de-erros-e-sugestões-contextualizadas)
 
 ---
 
 ## Visão Geral
 
-O **`tontoc`** é o *front-end* de um compilador para a linguagem TONTO e, no momento, encontra-se na fase de implementação do seu analisador léxico (*lexer*). O analisador processa arquivos com extensão `.tonto`, transformando o fluxo de caracteres de entrada em um fluxo ordenado de tokens com coordenadas dimensionais (linha e coluna), garantindo a conformidade com as regras gramaticais e convenções de nomenclatura estabelecidas.
+O **`tontoc`** é um *front-end* modular para a linguagem TONTO (*Textual Ontology Language*), a variante declarativa e textual da especificação ontológica OntoUML.
 
-Em caso de divergências sintático-léxicas, o analisador aplica recuperação por descarte de caracteres ou interceptação de padrões malformados, emitindo relatórios diagnósticos com apontadores visuais e sugestões corretivas.
+Nesta segunda etapa do projeto (**Trabalho 2**), o compilador foi expandido da camada puramente léxica para um pipeline completo de análise sintática e semântica:
+
+1. **Análise Léxica (*Lexer*)**: Conversão do fluxo de caracteres em tokens tipados com preservação de coordenadas (linha, coluna e deslocamento dimensional).
+2. **Análise Sintática (*Parser*)**: Implementação de analisador sintático ascendente LALR(1) via `ply.yacc` (compatível com a especificação Yacc/Bison), validando regras de escopo, ordem de declarações e construindo a Árvore de Sintaxe Abstrata (AST).
+3. **Análise Semântica (*Semantics*)**: Tabela de símbolos multiescopo com suporte a pacotes (*namespaces*), resolução e tipagem de atributos, verificação de herança cíclica, integridade de generalizações (*gensets*) e checagem de tipos nativos e customizados.
+4. **Relatórios e Diagnóstico**: Geração automática da **Tabela de Síntese** dos construtos identificados (*quantos e quais*) e **Relatório de Erros com Sugestões** no padrão de compiladores modernos (Rust/Clang).
 
 ---
 
 ## Vídeo de Apresentação
 
-Demonstração prática e explicação detalhada da implementação do analisador léxico:
+Demonstração prática e explicação detalhada da implementação do analisador sintático-semântico:
 
-🎥 **[Assistir ao Vídeo de Apresentação](https://fhf9m7hwgjvfn4py.public.blob.vercel-storage.com/video-apresentacao-01.mp4)**
+🎥 **[Assistir ao Vídeo de Apresentação](https://fhf9m7hwgjvfn4py.public.blob.vercel-storage.com/video-apresentacao-02.mp4)**
 
 ---
 
-## Arquitetura do Analisador
+## Arquitetura do Compilador
 
-O projeto foi construído seguindo princípios de arquitetura em camadas e separação estrita de responsabilidades, garantindo desacoplamento entre o motor de análise, a lógica de diagnóstico, a interface de linha de comando e a formatação de relatórios.
+O projeto foi estruturado seguindo rigorosamente a separação de responsabilidades em camadas desacopladas. O fluxo é orquestrado pela classe `CompilerFrontend`, que encadeia a leitura, tokenização, geração da AST, validação semântica e emissão de relatórios.
 
 ### Pipeline de Processamento
 
 ```text
-  [ Arquivo .tonto ]
-          │
-          ▼
-   ┌──────────────┐
-   │    Reader    │  Leitura segura com tratamento de I/O e encoding
-   └──────┬───────┘
-          │ Código-fonte (string)
-          ▼
-   ┌──────────────┐
-   │  LexerRules  │  Definições formais de Regex, precedência e palavras reservadas
-   └──────┬───────┘
-          │ Herança e regras declarativas
-          ▼
-   ┌──────────────┐
-   │    Lexer     │  Motor PLY, estado, cálculo de colunas e captura de tokens
-   └──────┬───────┘
-          │ Tokens tipados + Lista de LexicalError
-          ▼
-   ┌──────────────┐
-   │ LexerReporter│  Geração das visões analítica, síntese e diagnóstico
-   └──────┬───────┘
-          │ Relatório formatado (ANSI / Texto puro)
-          ▼
-   ┌──────────────┐
-   │     CLI      │  Emissão na saída padrão/erro e definição do exit code
-   └──────────────┘
+  [ Arquivo .tonto ou Diretório ]
+                │
+                ▼
+      ┌──────────────────┐
+      │  Source Reader   │  Leitura resiliente com decodificação UTF-8 e busca recursiva
+      └─────────┬────────┘
+                │ SourceFile (conteúdo textual, índice de linhas e coordenadas)
+                ▼
+      ┌──────────────────┐
+      │  LexerAnalyzer   │  PLY Lex: Expressões regulares, palavras-chave e tokens
+      └─────────┬────────┘
+                │ TokenStream + Coleção de Erros Léxicos
+                ▼
+      ┌──────────────────┐
+      │  ParserAnalyzer  │  PLY Yacc: Gramática LALR(1) ascendente, AST e recuperação por p_error
+      └─────────┬────────┘
+                │ Nós da AST (PackageDecl, ClassDecl, DatatypeDecl, GensetDecl, ...)
+                ▼
+      ┌──────────────────┐
+      │ SemanticAnalyzer │  Tabela de símbolos, escopos por pacote, tipos e validações
+      └─────────┬────────┘
+                │ Nós validados + Coleção Unificada de Diagnósticos
+                ▼
+      ┌──────────────────┐
+      │     Reporter     │  Consolidação da Síntese Sintática, Quantos/Quais e Diagnósticos
+      └─────────┬────────┘
+                │ Relatório textual formatado (ANSI / Texto puro com NO_COLOR)
+                ▼
+      ┌──────────────────┐
+      │    CLI / Web     │  Emissão na saída padrão do terminal ou WebAssembly
+      └──────────────────┘
 ```
 
 ### Separação de Responsabilidades
 
-Os componentes do pacote `src/tontoc` estão estruturados da seguinte forma:
+O pacote `src/tontoc` é subdividido nos seguintes módulos:
 
-- **`tontoc.lexer.rules.LexerRules`**: Classe abstrata que centraliza a especificação formal das regras léxicas do PLY:
-  - Tabela de palavras reservadas, estereótipos de classes, estereótipos de relações, meta-atributos e tipos nativos.
-  - Expressões regulares para delimitadores, operadores de associação, agregação e comentários.
-  - Regras de identificadores com garantia de precedência através da ordem de declaração de funções `t_*` (como a prioridade de `CUSTOM_DATA_TYPE` sobre os demais identificadores) e asserções *lookahead* negativas `(?![a-zA-Z0-9_])`, evitando ambiguidades entre palavras-chave e identificadores.
+- **`tontoc.reader`**:
+  - `SourceFile`: Encapsula o código-fonte, mapeia coordenadas dimensionais (linha e coluna) a partir de deslocamentos absolutos e extrai contextos de texto para relatórios diagnósticos.
+  - `read_source`, `read_file`, `read_directory`: Carregam arquivos individuais ou percorrem diretórios recursivamente (`*.tonto`), viabilizando a análise unificada de modelos ontológicos distribuídos em múltiplos arquivos.
 
-- **`tontoc.lexer.lexer.Lexer`**: Especialização de `LexerRules` que encapsula o motor `ply.lex`:
-  - Gerencia o ciclo de vida do lexer (`lex.lex(object=self)`).
-  - Controla o estado de análise, o acumulador de tokens reconhecidos e a coleção de erros léxicos encontrados.
-  - Executa o cálculo de posição coluna-a-coluna a cada token emitido.
+- **`tontoc.lexer`**:
+  - `LexerRules`: Tabela declarativa de tokens, palavras-chave de estereótipos ontológicos (`kind`, `subkind`, `role`, `phase`, etc.), tipos de dados nativos, operadores de agregação (`<>--`, `--<>`, `--`), delimitadores e comentários (`//` e `/* ... */`).
+  - `LexerAnalyzer`: Instancia o motor `ply.lex`, expõe o iterador `TokenStream` para consumo sob demanda pelo analisador sintático e gerencia o registro de caracteres ilegais e tokens malformados.
+  - `LexerDiagnostic`: Diagnósticos léxicos especializados com recuperação via avanço de ponteiro.
 
-- **`tontoc.lexer.errors.LexicalError`**: Modelo de domínio para falhas léxicas:
-  - Encapsula coordenadas de ocorrência (`lineno`, `column`), o valor textual com falha e a linha correspondente do código-fonte.
-  - Implementa um motor heurístico interno (`_diagnose`) que inspeciona a estrutura do identificador inválido (presença indevida de dígitos numéricos, sublinhados no início/fim, ausência de sufixos obrigatórios como `Class` ou `DataType`) e gera diagnósticos objetivos acompanhados de sugestões de correção no padrão de compiladores modernos (Clang/Rust).
+- **`tontoc.parser`**:
+  - `rules.ParserRules`: Define formalmente a gramática livre de contexto por meio de funções `p_*` decoradas com regras de produção em notação BNF, precedência de operadores e pontos de recuperação sintática (`error`).
+  - `analyzer.ParserAnalyzer`: Orquestra o compilador LALR(1) do `ply.yacc`, gerencia tabelas de ação e executa o *parsing* com rastreamento posicional dimensional (`tracking=True`).
+  - `ast`: Hierarquia de nós da Árvore de Sintaxe Abstrata (`PackageDecl`, `ClassDecl`, `DatatypeDecl`, `EnumDecl`, `GensetDecl`, `RelationDecl`, `InternalRelation`, `Attribute`, `Identifier`, etc.).
+  - `recovery.ParserRecovery` & `diagnose.ParserDiagnostic`: Tratamento contextual de falhas sintáticas com sugestões direcionadas de correção.
 
-- **`tontoc.lexer.reporter.LexerReporter`**: Camada de projeção e visualização:
-  - Produz a **Visão Analítica** detalhada de tokens.
-  - Consolida a **Tabela de Síntese Estatística** com contadores das estruturas ontológicas reconhecidas.
-  - Renderiza o **Painel de Erros**, extraindo o contexto do código com marcadores de posição (`^^^^`).
+- **`tontoc.semantics`**:
+  - `symbols.SymbolTable` & `symbols.PackageScope`: Gerenciamento de símbolos em múltiplos escopos, garantindo isolamento entre pacotes e resolução de referências entre arquivos importados.
+  - `analyzer.SemanticAnalyzer`: Motor de validação que aplica as regras de negócio ontológicas divididas em checagens por arquivo, por nó da AST e pós-processamento global.
+  - `rules.*`: Regras semânticas especializadas para pacotes (`packages.py`), classes (`classes.py`), tipos de dados (`datatypes.py`), enums (`enums.py`), generalizações (`gensets.py`), relações (`relations.py`) e importações (`imports.py`).
 
-- **`tontoc.cli` & `tontoc.args`**: Ponto de entrada da aplicação CLI:
-  - Faz o parsing dos argumentos da linha de comando com `argparse`.
-  - Orquestra a leitura de arquivos através de `tontoc.reader` com tratamento resiliente de exceções de I/O.
-  - Define os códigos de saída do processo conforme a presença ou ausência de erros.
+- **`tontoc.reporter`**:
+  - `ModelSummary`: Coleta e agrega as entidades da AST, categorizando classes por pacote de pertencimento, relações internas por classe hospedeira, relações externas, tipos derivados, generalizações e instâncias.
+  - `Reporter`: Gera o relatório em duas visões complementares (Tabela de Síntese Quantitativa com detalhamento descritivo e Relatório de Erros Contextuais).
 
-- **`tontoc.colors.Style`**: Módulo utilitário de estilização ANSI sem dependências externas, com detecção de TTY (`isatty()`) e respeito automático à especificação [NO_COLOR](https://no-color.org).
+- **`tontoc.frontend`**:
+  - `CompilerFrontend`: Ponto central de integração que executa o pipeline em sequência e unifica todos os diagnósticos ordenados por arquivo, linha e coluna.
 
-### Decisões de Projeto e Estratégias Léxicas
+- **`tontoc.cli` & `tontoc.args`**:
+  - Interface de linha de comando com suporte a arquivos, diretórios e respeito à especificação [NO_COLOR](https://no-color.org).
 
-Como o analisador opera de forma puramente léxica (*stateless* e desacoplado de um *parser* sintático), foram adotadas decisões de engenharia específicas para eliminar ambiguidades entre padrões semelhantes e garantir diagnósticos precisos.
+---
 
-#### 1. Precedência na Definição de Regras: Novos Tipos (`DataType`)
+### Análise Semântica e Integridade Ontológica
 
-No motor léxico do **PLY**, as regras declaradas por meio de funções (`def t_*`) são avaliadas na **ordem exata em que são definidas no código-fonte**. Isso confere controle determinístico sobre a prioridade de casamento de padrões que compartilham prefixos ou estruturas semelhantes.
+Após a construção da Árvore de Sintaxe Abstrata (AST), o analisador semântico valida a coerência lógica e as regras do modelo conceitual:
 
-A especificação de novos tipos (`CUSTOM_DATA_TYPE`) estabelece que devem iniciar com qualquer letra (`[a-zA-Z]`), sem conter números ou sublinhados, e terminar obrigatoriamente com a subcadeia `DataType` (ex.: `CPFDataType`, `PhoneNumberDataType`, `emailDataType`).
+- **Escopos por Pacote**: Cada arquivo `.tonto` declara seu pacote correspondente. Classes, enums e tipos são registrados em uma tabela de símbolos multiescopo (`SymbolTable`), permitindo o isolamento entre pacotes e a resolução cruzada de dependências via declarações `import`.
+- **Validação e Resolução de Tipos**: Todo tipo atribuído a atributos de classes ou `datatype` é verificado contra os seis tipos nativos da linguagem (`number`, `string`, `boolean`, `date`, `time`, `datetime`) e contra os tipos derivados ou enums legitimamente declarados no escopo.
+- **Integridade na Hierarquia de Herança**: Proíbe auto-especialização (`Person specializes Person`), descarta declarações redundantes de superclasses e previne a formação de ciclos taxonômicos infinitos na cláusula `specializes`.
+- **Coerência em Generalizações (`genset`)**: Detecta e bloqueia modificadores mutuamente contraditórios (como declarar simultaneamente `disjoint` e `overlapping`, ou `complete` e `incomplete`), além de impedir a repetição de subclasses no mesmo agrupamento e certificar a existência das classes envolvidas.
+- **Validação de Relações**: Garante que o domínio e a imagem das relações (internas e externas) façam referência a classes existentes no escopo, prevenindo relações direcionadas a conceitos indefinidos.
 
-Na classe `LexerRules`, a regra `t_CUSTOM_DATA_TYPE` foi intencionalmente posicionada **antes das demais definições de identificadores** (`t_INSTANCE_ID`, `t_CLASS_ID`, `t_RELATION_ID` e `t_MALFORMED_IDENTIFIER`):
+---
 
-- **Prevenção de conflito com relações (`RELATION_ID`):** Diferente dos identificadores de classes (que iniciam obrigatoriamente com maiúscula), a especificação permite que novos tipos iniciem com qualquer letra (`[a-zA-Z]`), incluindo minúsculas (ex.: `cpfDataType`, `emailDataType`). Como os identificadores de relações casam qualquer termo iniciado por minúscula (`[a-z][a-zA-Z]*`), se `t_RELATION_ID` fosse declarada antes de `t_CUSTOM_DATA_TYPE`, termos válidos como `cpfDataType` seriam capturados avidamente como relações, nunca alcançando o reconhecimento de tipo customizado.
-- **Eliminação de ambiguidade com classes (`CLASS_ID`):** Na especificação original da linguagem, onde classes não possuíam sufixo e aceitavam qualquer palavra iniciada por maiúscula (`[A-Z][a-zA-Z_]*`), a antecipação de `CUSTOM_DATA_TYPE` era indispensável para que tipos como `CPFDataType` não fossem classificados como classes. Com a adoção do sufixo obrigatório `Class`, a colisão direta foi eliminada no nível de expressão regular, mantendo a precedência necessária essencialmente contra `RELATION_ID`.
-- **Hierarquia estrita de resolução:** A ordenação sequencial `CUSTOM_DATA_TYPE` → `INSTANCE_ID` → `CLASS_ID` → `RELATION_ID` → `MALFORMED_IDENTIFIER` estabelece um funil no qual regras mais específicas e com sufixos identificadores são avaliadas primeiro, restando para `t_MALFORMED_IDENTIFIER` apenas cadeias que violaram as convenções da linguagem.
+### Decisões de Projeto
 
-#### 2. Sufixo `Class` em Identificadores de Classe
+#### 1. Recuperação de Erros e Sincronização Sintática
 
-Na especificação original da disciplina (`docs/trabalho-01.md`), a convenção para identificadores de classes estabelecia apenas que deveriam iniciar com letra maiúscula, sem conter dígitos numéricos (ex.: `Person`, `University`).
+Para garantir que a análise não seja interrompida no primeiro erro encontrado, foram implementados mecanismos de sincronização e diagnóstico:
 
-O projeto **`tontoc`** adicionou uma regra complementar em relação à especificação original: **a obrigatoriedade do sufixo `Class` nos identificadores de classes** (ex.: `PersonClass`, `UniversityClass`).
+- **Tokens de Sincronização (`error`)**: Pontos de recuperação no nível de declarações (`statement : ... | error`), permitindo descartar uma instrução malformada e prosseguir com a leitura da próxima declaração do pacote.
+- **Isolamento de Blocos**: Recuperação em blocos internos de classes (`LBRACE error RBRACE`), tipos de dados e gensets, isolando falhas locais sem corromper o escopo do arquivo.
+- **Precedência e Não-Associatividade**: Resolução determinística de ambiguidades sintáticas (como conflitos de deslocamento/redução em cardinalidades e operadores de relação) por meio da tabela `precedence` do PLY.
+- **Inspeção Heurística no `p_error`**: Captura do token divergente e emissão de mensagens diagnósticas com localização precisa e sugestões objetivas de correção.
 
-Essa decisão foi adotada para resolver um desafio inerente à análise puramente léxica:
+#### 2. Validação de Identificadores na Camada Semântica
 
-1. **Ambiguidade entre Classes com Números e Instâncias Válidas**:
-   Um dos requisitos do trabalho é diagnosticar erros quando classes contêm números. Pela especificação, identificadores de instâncias iniciam com qualquer letra (`[a-zA-Z]`) e terminam obrigatoriamente com dígitos numéricos (ex.: `Planeta1`, `pizza03`). Sem uma regra de diferenciação, uma entrada como `Pessoa1` ou `Person1` (uma tentativa inválida de declarar classe com número) casaria avidamente como um `INSTANCE_ID` válido, mascarando o erro léxico.
-2. **Preservação da Natureza Stateless / Context-Free do Lexer**:
-   Sem o sufixo, a única maneira de o analisador saber se `Pessoa1` é uma instância legítima ou uma classe com número seria inspecionar o contexto anterior (verificar se o token precedente era um estereótipo de classe como `kind`, `role`, `phase` ou `package`). Isso introduziria controle de estado e acoplamento sintático prematuro no motor léxico.
-3. **Harmonização com a Regra de Novos Tipos (`*DataType`)**:
-   De forma análoga à especificação original — que já exige o sufixo `DataType` para discriminar tipos de dados customizados de maneira estritamente léxica —, o sufixo `Class` proporciona determinismo na tokenização. Isso permite à regra `t_MALFORMED_IDENTIFIER` isolar a intenção do usuário e gerar mensagens diagnósticas precisas (apontando se o identificador de classe contém números ou se falta o sufixo `Class`), sem conflitar com instâncias válidas.
+Diferente do Trabalho 1 — no qual o analisador léxico categorizava tokens diretamente via expressões regulares distintas (`CLASS_ID`, `RELATION_ID`, `INSTANCE_ID`) —, no Trabalho 2 o *lexer* foi unificado para emitir o token canônico `ID`.
 
-#### 3. Estratégia de Diagnóstico e Recuperação de Erros
-
-A análise léxica utiliza uma estratégia em dois níveis para interceptar e diagnosticar problemas sem interromper o fluxo de varredura:
-
-1. **Interceptação de Identificadores Malformados (`t_MALFORMED_IDENTIFIER`)**:
-   Definida com uma expressão abrangente `[a-zA-Z0-9_]+` posicionada estrategicamente após as regras de identificadores válidos. Qualquer cadeia contendo caracteres válidos para identificadores, mas que viole as convenções da gramática (como falta do sufixo `Class`, números em relações, sublinhados em `DataType` ou dígitos no início), é capturada como uma unidade léxica completa. Isso previne que o analisador fragmente o identificador inválido em múltiplos tokens desconexos.
-
-2. **Captura de Caracteres Ilegais (`t_error`)**:
-   Caracteres que não pertencem ao alfabeto permitido pela especificação da linguagem (tais como `$`, `#`, `!`, `&`, entre outros) disparam a rotina de erro padrão do PLY. O erro é registrado com suas coordenadas e o caractere inválido é descartado via `self._lexer.skip(1)`, permitindo a recuperação imediata do analisador para processar o restante do arquivo.
+Essa organização estabelece a separação de papéis entre as etapas:
+- **Desacoplamento Léxico**: O *lexer* opera de forma estritamente *stateless*, reconhecendo sequências alfanuméricas válidas sem atribuir significado conceitual antecipado.
+- **Contexto Gramatical**: O *parser* determina a categoria da entidade pela sua posição na produção sintática (por exemplo, o identificador após `kind` corresponde a uma classe; após `datatype`, a um tipo de dado; e dentro de `enum { ... }`, a instâncias).
+- **Validação Semântica de Nomenclatura**: Convenções de escrita (como classes iniciadas por maiúscula e sem dígitos numéricos) passam a ser verificadas na camada semântica (`ClassNameRule`), gerando diagnósticos contextuais objetivos e acomodando construtos como instâncias de `enum`.
 
 ---
 
@@ -153,17 +162,18 @@ A análise léxica utiliza uma estratégia em dois níveis para interceptar e di
 ```text
 tontoc/
 ├── docs/
-│   └── trabalho-01.md         # Especificação formal da avaliação acadêmica
+│   ├── trabalho-01.md                 # Especificação do Trabalho 1 (Analisador Léxico)
+│   └── trabalho-02.md                 # Especificação do Trabalho 2 (Analisador Sintático-Semântico)
 ├── examples/
-│   ├── valid/                 # Conjunto sintaticamente válido de testes unitários
+│   ├── valid/                         # Modelos sintaticamente válidos para teste
 │   │   ├── 01_datatypes_and_classes.tonto
 │   │   ├── 02_relations_and_stereotypes.tonto
 │   │   └── 03_genset_and_instances.tonto
-│   ├── invalid/               # Casos de teste negativos para validação diagnóstica
+│   ├── invalid/                       # Casos de teste com violações sintáticas/léxicas
 │   │   ├── 01_illegal_characters.tonto
 │   │   ├── 02_invalid_identifiers.tonto
 │   │   └── 03_invalid_datatypes.tonto
-│   └── validation/            # Modelos ontológicos oficiais fornecidos pelo professor
+│   └── validation/                    # Conjunto oficial de ontologias em TONTO
 │       ├── car-example/
 │       ├── food-allergy-example/
 │       ├── hospital-model/
@@ -172,20 +182,49 @@ tontoc/
 │       └── tdah-example/
 ├── src/
 │   └── tontoc/
-│       ├── __init__.py        # Exportação da API pública (main e analyze)
-│       ├── args.py            # Parser de argumentos da linha de comando
-│       ├── cli.py             # Controlador de execução via terminal
-│       ├── colors.py          # Formatação ANSI e suporte a NO_COLOR
-│       ├── lib.py             # Fachada do analisador léxico
-│       ├── reader.py          # Leitura de arquivos com tratamento de exceções
-│       └── lexer/             # Núcleo léxico baseado em PLY
+│       ├── __init__.py                # Exportação da API pública do pacote
+│       ├── args.py                    # Parser de argumentos CLI (--no-color, arquivos/diretórios)
+│       ├── cli.py                     # Ponto de entrada da aplicação CLI
+│       ├── colors.py                  # Formatação ANSI com suporte a NO_COLOR
+│       ├── diagnose.py                # Modelo base unificado para emissão de diagnósticos
+│       ├── frontend.py                # Pipeline integrado (CompilerFrontend)
+│       ├── lib.py                     # Fachada pública da função analyze()
+│       ├── reader.py                  # Leitor de arquivos e busca recursiva de diretórios
+│       ├── reporter.py                # Gerador da Síntese Sintática e Detalhamento
+│       ├── lexer/                     # Núcleo Léxico (PLY Lex)
+│       │   ├── __init__.py
+│       │   ├── analyzer.py            # Motor LexerAnalyzer e TokenStream
+│       │   ├── diagnose.py            # Diagnósticos e erros léxicos
+│       │   └── rules.py               # Tabela de tokens, expressões regulares e palavras-chave
+│       ├── parser/                    # Núcleo Sintático (PLY Yacc - LALR(1))
+│       │   ├── __init__.py
+│       │   ├── analyzer.py            # Motor ParserAnalyzer e despacho LALR(1)
+│       │   ├── ast.py                 # Definição dos nós da AST
+│       │   ├── builder.py             # Construtores auxiliares para genset e relações
+│       │   ├── diagnose.py            # Diagnósticos de erro sintático
+│       │   ├── kinds.py               # Enumeração de tipos de falhas sintáticas
+│       │   ├── recovery.py            # Mecanismos de recuperação e heurísticas de p_error
+│       │   └── rules.py               # Regras BNF e precedência gramatical
+│       └── semantics/                 # Núcleo Semântico
 │           ├── __init__.py
-│           ├── errors.py      # Modelo LexicalError e motor de sugestões
-│           ├── lexer.py       # Gerenciador do motor PLY e controle de estado
-│           ├── reporter.py    # Gerador de relatórios (analítico, síntese e erros)
-│           ├── rules.py       # Especificação declarativa de regras e tokens
-│           └── types.py       # Tipagem e estrutura de tokens
-├── pyproject.toml             # Metadados do projeto e dependências
+│           ├── analyzer.py            # Motor SemanticAnalyzer
+│           ├── constants.py           # Definição de tipos primitivos e estereótipos
+│           ├── context.py             # Contexto de símbolos e gerenciamento de estado
+│           ├── diagnose.py            # Diagnósticos semânticos (tipos, herança, escopo)
+│           ├── kinds.py               # Enumeração de erros semânticos
+│           ├── rule.py                # Classe base SemanticRule
+│           ├── symbols.py             # Tabela de símbolos e escopos por pacote
+│           └── rules/                 # Regras modulares de validação
+│               ├── __init__.py
+│               ├── classes.py         # Checagem de classes e herança
+│               ├── datatypes.py       # Checagem de datatypes
+│               ├── enums.py           # Checagem de enums
+│               ├── gensets.py         # Checagem de generalizações
+│               ├── imports.py         # Checagem de importações
+│               ├── packages.py        # Checagem de escopo de pacotes
+│               ├── references.py      # Resolução de referências de tipo
+│               └── relations.py       # Checagem de domínio e contradomínio de relações
+├── pyproject.toml                     # Metadados do projeto e dependências (PLY)
 └── README.md
 ```
 
@@ -197,100 +236,86 @@ Para avaliar o analisador sem a necessidade de instalar dependências ou clonar 
 
 🔗 **[https://tontoc-webrunner.vercel.app/](https://tontoc-webrunner.vercel.app/)**
 
-A versão web executa o núcleo do `tontoc` diretamente no navegador utilizando **WebAssembly (Pyodide)**. A interface disponibiliza editor de código com carregamento de exemplos pré-configurados, suporte a upload de arquivos `.tonto` e exibição instantânea dos relatórios da análise léxica.
+A versão web executa o núcleo do compilador diretamente no navegador utilizando **WebAssembly (Pyodide)**. A interface disponibiliza editor de código com carregamento de exemplos pré-configurados, suporte a upload de arquivos `.tonto` e exibição instantânea da tabela de síntese e diagnósticos da análise sintática-semântica.
 
 ---
 
 ## Saídas e Relatórios Gerados
 
-A execução do `tontoc` organiza os dados inspecionados em até três seções:
+A saída do `tontoc` atende estritamente às duas visualizações exigidas no trabalho:
 
-### 1. Visão Analítica de Tokens
-Lista tabular de cada unidade léxica reconhecida no fluxo de entrada, contendo suas coordenadas espaciais e tipagem:
-
-```text
---- Visão Analítica dos Tokens ---
-
-Line   Col    Token Type                 Lexeme/Value
-------------------------------------------------------------
-1      1      KW_PACKAGE                 package
-1      9      CLASS_ID                   UniversidadeClass
-3      1      ST_KIND                    kind
-3      6      CLASS_ID                   PessoaClass
-3      18     LBRACE                     {
-4      5      RELATION_ID                nome
-4      10     COLON                      :
-4      12     TYPE_STRING                string
-5      5      RELATION_ID                cpf
-5      9      COLON                      :
-5      11     CUSTOM_DATA_TYPE           CPFDataType
-6      5      INSTANCE_ID                cadastro01
-6      16     COLON                      :
-6      18     TYPE_NUMBER                number
-7      1      RBRACE                     }
-```
-
-### 2. Tabela de Síntese Estatística
-Sumário quantitativo consolidado das categorias estruturais presentes no modelo ontológico:
+### 1. Tabela de Síntese Sintática
+Apresenta o sumário quantitativo consolidado dos construtos presentes na ontologia inspecionada:
 
 ```text
---- Tabela de Síntese Estatística ---
+--- Tabela de Síntese Sintática ---
 
-Categoria                                Quantidade
-----------------------------------------------------
-Classes (CLASS_ID)                       2         
-Relações (RELATION_ID)                   2         
-Palavras-chave / Estereótipos (ST_*)     1         
-Indivíduos / Instâncias (INSTANCE_ID)    1         
-Palavras reservadas (KW_*)               1         
-Meta-atributos (META_*)                  0         
-Tipos Nativos (TYPE_*)                   2         
-Tipos Customizados (CUSTOM_DATA_TYPE)    1         
-Erros Léxicos                            0         
+Categoria                                  Quantidade
+------------------------------------------------------
+Pacotes declarados                         1         
+Classes declaradas                         2         
+Classes enumeradas (enum)                  1         
+Declarações de tipos (datatype)            1         
+Generalizações (genset)                    1         
+Relações internas (em classes)             1         
+Relações externas                          0         
+Instâncias identificadas                   2         
+Erros                                      0         
 ```
 
-### 3. Diagnóstico de Erros Contextual
-Quando são detectadas violações léxicas ou caracteres ilegais, o analisador apresenta um diagnóstico enriquecido com localização precisa, visualização do código-fonte e sugestão de resolução:
+### 2. Detalhamento dos Construtos (Quantos e Quais)
+Apresenta a lista qualificada discriminando o nome e as propriedades de cada estrutura encontrada:
+
+```text
+--- Detalhamento dos Construtos (Quantos e Quais) ---
+
+• Pacotes e Classes:
+  [Pacote] Empresa (2 classe(s)):
+    - Funcionario [kind]
+    - Departamento [kind]
+
+• Declarações de Tipos (datatype):
+  - datatype Endereco (2 atributo(s))
+      rua: string
+      numero: number
+
+• Relações Internas (declaradas nas classes):
+  - Na classe Funcionario: @componentOf [1] <>-- [1..*] Departamento
+
+• Relações Externas:
+  (nenhuma relação externa declarada)
+
+• Generalizações (gensets):
+  - genset Equipe: general=Departamento, specifics=(Funcionario)
+
+• Classes Enumeradas (enum):
+  - enum Status: {Ativo, Inativo}
+```
+
+### 3. Relatório de Erros e Sugestões Contextualizadas
+Quando são detectadas inconsistências sintáticas ou semânticas, o compilador emite diagnósticos ricos indicando o arquivo, a linha, a coluna, o trecho sublinhado e uma sugestão corretiva prática:
 
 ```text
 --- Lista de Erros e Sugestões ---
 
-error: Identificador malformado 'Sistema'
-  --> Linha 1, Coluna 9
+error: Tipo 'CargoInexistente' não definido no pacote
+  --> empresa.tonto: Linha 4, Coluna 12
    |
- 1 | package Sistema
-   |         ^^^^^^^
-   = Sugestão: Identificadores de classe devem terminar com o sufixo 'Class'.
+ 4 |     cargo: CargoInexistente
+   |            ^^^^^^^^^^^^^^^^
+   = Sugestão: Declare o tipo de dado, classe ou enum, ou importe o pacote correspondente (ex.: 'import OutroPacote').
+
+error: Declaração de genset 'FaixasEtarias' incompleta: cláusula 'specializes' ausente
+  --> pessoas.tonto: Linha 12, Coluna 8
+    |
+ 12 | genset FaixasEtarias disjoint where Crianca, Adulto
+    |        ^^^^^^^^^^^^^
+    = Sugestão: Informe a superclasse após as subclasses (ex.: 'genset FaixasEtarias where A, B specializes NomeClasse').
 
 error: Caractere ilegal '$'
-  --> Linha 4, Coluna 5
+  --> contrato.tonto: Linha 8, Coluna 5
    |
- 4 |     $salario : number
+ 8 |     $remuneracao : number
    |     ^
-
-error: Tipo de dado customizado malformado 'CPF_DataType'
-  --> Linha 5, Coluna 11
-   |
- 5 |     cpf : CPF_DataType
-   |           ^^^^^^^^^^^^
-   = Sugestão: Novos tipos (DataType) não podem conter sublinhados.
+   = Sugestão: Remova o caractere '$' ou substitua-o por um caractere válido na especificação.
 ```
-
----
-
-## Conjunto de Testes e Validação
-
-Para assegurar a robustez do analisador, o repositório conta com três suítes de teste no diretório `examples/`:
-
-- **`examples/valid/`**: Modelos construídos para verificar o reconhecimento de todas as classes de tokens da especificação (estereótipos ontológicos, tipos primitivos e customizados, gensets, relações mereológicas e instâncias).
-- **`examples/invalid/`**: Casos de teste negativos cobrindo classes específicas de violação léxica:
-  - `01_illegal_characters.tonto`: Caracteres fora do alfabeto da linguagem (`$`, `#`, `!`, `^`, etc.).
-  - `02_invalid_identifiers.tonto`: Violação das convenções de identificadores (classes sem `Class`, relações com dígitos, sublinhados mal posicionados).
-  - `03_invalid_datatypes.tonto`: Violação de regras para `*DataType` (presença de números ou sublinhados).
-- **`examples/validation/`**: **Conjunto oficial de ontologias em TONTO disponibilizado para a avaliação do projeto**, cobrindo domínios reais:
-  - `car-example/`: Modelos de locação e posse veicular.
-  - `food-allergy-example/`: Ontologia de alergias e intolerâncias alimentares.
-  - `hospital-model/`: Modelos modulares de gestão de saúde pública e versão monobloco consolidada (`src/monobloco/hospital.tonto`).
-  - `ontology-design-patterns-em-tonto/`: Implementações de padrões de projeto ontológico (ODPs) canônicos (`mode`, `phase`, `relator`, `role`, `subkind`).
-  - `pizzaria-model/`: Ontologia comercial de catálogo e pedidos, modular e em monobloco (`src/monobloco/pizzaria-mono.tonto`).
-  - `tdah-example/`: Ontologia diagnóstica e terapêutica sobre TDAH.
