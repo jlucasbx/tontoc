@@ -1,0 +1,46 @@
+package RolePattern
+
+// Valid case 1: kind + roles specializing it + complete genset (no disjoint)
+kind Person
+role Student specializes Person
+role Employee specializes Person
+
+complete genset PersonRole {
+    general Person
+    specifics Student, Employee
+}
+
+// Valid case 2: complete is optional, genset without disjoint or complete is valid
+kind Company
+role Supplier specializes Company
+role Client specializes Company
+
+genset CompanyRole {
+    general Company
+    specifics Supplier, Client
+}
+
+// Invalid case 1 (coerced): "disjoint" does not apply to roles and is removed
+kind Vehicle
+role RentalCar specializes Vehicle
+role Taxi specializes Vehicle
+
+disjoint complete genset VehicleRole {
+    general Vehicle
+    specifics RentalCar, Taxi
+}
+
+// Invalid case 2 (coerced): missing "specializes Order" is inferred from genset general
+kind Order
+role Buyer specializes Order
+role Seller
+
+complete genset OrderRole {
+    general Order
+    specifics Buyer, Seller
+}
+
+// Incomplete case (overloading): kind + specializing roles without a genset synthesizes ProjectRoleGenset
+kind Project
+role ManagerRole specializes Project
+role DeveloperRole specializes Project

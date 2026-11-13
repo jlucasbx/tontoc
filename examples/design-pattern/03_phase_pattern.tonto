@@ -1,0 +1,48 @@
+package PhasePattern
+
+// Valid case 1: kind + phases specializing it + disjoint complete genset
+kind Person
+phase Child specializes Person
+phase Teenager specializes Person
+phase Adult specializes Person
+
+disjoint complete genset PersonLifeStage {
+    general Person
+    specifics Child, Teenager, Adult
+}
+
+// Valid case 2: complete is optional, only disjoint is required
+kind Water
+phase SolidWater specializes Water
+phase LiquidWater specializes Water
+phase GasWater specializes Water
+
+disjoint genset WaterState {
+    general Water
+    specifics SolidWater, LiquidWater, GasWater
+}
+
+// Invalid case 1 (coerced): missing "disjoint" modifier is added
+kind Season
+phase Summer specializes Season
+phase Winter specializes Season
+
+complete genset SeasonPhase {
+    general Season
+    specifics Summer, Winter
+}
+
+// Invalid case 2 (coerced): missing "specializes Order" is inferred from genset general
+kind Order
+phase PendingOrder specializes Order
+phase ShippedOrder
+
+disjoint complete genset OrderStatus {
+    general Order
+    specifics PendingOrder, ShippedOrder
+}
+
+// Incomplete case (overloading): kind + specializing phases without a genset synthesizes ProjectPhaseGenset [disjoint]
+kind Project
+phase PlanningProject specializes Project
+phase ExecutionProject specializes Project

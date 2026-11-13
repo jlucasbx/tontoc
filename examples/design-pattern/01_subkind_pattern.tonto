@@ -1,0 +1,46 @@
+package SubkindPattern
+
+// Valid case 1: kind + subkinds specializing it + disjoint complete genset
+kind Person
+subkind Man specializes Person
+subkind Woman specializes Person
+
+disjoint complete genset PersonGender {
+    general Person
+    specifics Man, Woman
+}
+
+// Valid case 2: complete is optional, only disjoint is required
+kind Animal
+subkind Dog specializes Animal
+subkind Cat specializes Animal
+
+disjoint genset AnimalSpecies {
+    general Animal
+    specifics Dog, Cat
+}
+
+// Invalid case 1 (coerced): missing "disjoint" modifier is added
+kind Account
+subkind CheckingAccount specializes Account
+subkind SavingsAccount specializes Account
+
+complete genset AccountType {
+    general Account
+    specifics CheckingAccount, SavingsAccount
+}
+
+// Invalid case 2 (coerced): missing "specializes Document" is inferred from genset general
+kind Document
+subkind Invoice specializes Document
+subkind Receipt
+
+disjoint complete genset DocumentType {
+    general Document
+    specifics Invoice, Receipt
+}
+
+// Incomplete case (overloading): kind + specializing subkinds without a genset synthesizes ProductSubkindGenset [disjoint]
+kind Product
+subkind PhysicalProduct specializes Product
+subkind DigitalProduct specializes Product

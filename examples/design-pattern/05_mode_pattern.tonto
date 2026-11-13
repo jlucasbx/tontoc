@@ -1,0 +1,45 @@
+package ModePattern
+
+// Valid case: mode with @characterization [1..*] -- [1] and @externalDependence [1..*] -- [1] to distinct kinds
+kind Person
+kind Food
+
+mode FoodAllergy {
+    @characterization [1..*] -- [1] Person
+    @externalDependence [1..*] -- [1] Food
+}
+
+// Invalid case 1 (coerced): invalid source and target cardinalities are coerced to [1..*] and [1]
+kind Worker
+kind Tool
+
+mode Skill {
+    @characterization [1] -- [1..*] Worker
+    @externalDependence [0..*] -- [0..*] Tool
+}
+
+// Invalid case 2 (coerced): missing source and target cardinalities are coerced to [1..*] and [1]
+kind Member
+kind Club
+
+mode Membership {
+    @characterization -- Member
+    @externalDependence -- Club
+}
+
+// Incomplete case 1 (overloading): missing @externalDependence
+kind Human
+
+mode Happiness {
+    @characterization [1..*] -- [1] Human
+}
+
+// Incomplete case 2 (overloading): missing @characterization
+kind Virus
+
+mode Fever {
+    @externalDependence [1..*] -- [1] Virus
+}
+
+// Incomplete case 3 (overloading): empty mode with neither relation
+mode Disposition

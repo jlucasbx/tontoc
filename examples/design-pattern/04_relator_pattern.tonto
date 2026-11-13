@@ -1,0 +1,51 @@
+package RelatorPattern
+
+// Valid case: kinds + specializing roles + relator with @mediation + @material relation
+kind Person
+kind University
+role Student specializes Person
+role Institution specializes University
+
+relator Enrollment {
+    @mediation [1..*] -- [1..*] Student
+    @mediation [1..*] -- [1..*] Institution
+}
+
+@material relation Student [1..*] -- studiesAt -- [1..*] Institution
+
+// Invalid case 1 (coerced): missing or invalid @mediation cardinalities are coerced to [1..*]
+kind SpouseKindA
+kind SpouseKindB
+role Husband specializes SpouseKindA
+role Wife specializes SpouseKindB
+
+relator Marriage {
+    @mediation -- [1] Husband
+    @mediation -- [1] Wife
+}
+
+@material relation Husband [1..*] -- marriedTo -- [1..*] Wife
+
+// Invalid case 2 (coerced): missing @material cardinalities are coerced to [1..*]
+kind WorkerKind
+kind CompanyKind
+role Employee specializes WorkerKind
+role Employer specializes CompanyKind
+
+relator Employment {
+    @mediation [1..*] -- [1..*] Employee
+    @mediation [1..*] -- [1..*] Employer
+}
+
+@material relation Employee -- worksFor -- Employer
+
+// Incomplete case (overloading): relator mediating two roles without @material synthesizes lease relation
+kind TenantKind
+kind LandlordKind
+role Tenant specializes TenantKind
+role Landlord specializes LandlordKind
+
+relator Lease {
+    @mediation [1..*] -- [1..*] Tenant
+    @mediation [1..*] -- [1..*] Landlord
+}

@@ -1,0 +1,56 @@
+package RoleMixinPattern
+
+// Valid case: kinds + roleMixin + roles specializing both a kind and roleMixin + disjoint complete genset
+kind Person
+kind Company
+roleMixin Customer
+role IndividualCustomer specializes Person, Customer
+role CorporateCustomer specializes Company, Customer
+
+disjoint complete genset CustomerTypes {
+    general Customer
+    specifics IndividualCustomer, CorporateCustomer
+}
+
+// Invalid case 1 (coerced): missing "disjoint" modifier is added
+kind Individual
+kind Organization
+roleMixin Sponsor
+role IndividualSponsor specializes Individual, Sponsor
+role CorporateSponsor specializes Organization, Sponsor
+
+complete genset SponsorTypes {
+    general Sponsor
+    specifics IndividualSponsor, CorporateSponsor
+}
+
+// Invalid case 2 (coerced): missing "complete" modifier is added
+kind Car
+kind Boat
+roleMixin InsuredEntity
+role InsuredCar specializes Car, InsuredEntity
+role InsuredBoat specializes Boat, InsuredEntity
+
+disjoint genset InsuredTypes {
+    general InsuredEntity
+    specifics InsuredCar, InsuredBoat
+}
+
+// Invalid case 3 (coerced): role in specifics missing "specializes MemberRoleMixin"
+kind MemberKindA
+kind MemberKindB
+roleMixin MemberRoleMixin
+role RegularMember specializes MemberKindA, MemberRoleMixin
+role VIPMember specializes MemberKindB
+
+disjoint complete genset MemberTypes {
+    general MemberRoleMixin
+    specifics RegularMember, VIPMember
+}
+
+// Incomplete case (overloading): roleMixin + specializing roles without a genset synthesizes BorrowerGenset [disjoint complete]
+kind BorrowerKindA
+kind BorrowerKindB
+roleMixin Borrower
+role PersonalBorrower specializes BorrowerKindA, Borrower
+role BusinessBorrower specializes BorrowerKindB, Borrower
