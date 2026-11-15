@@ -1,0 +1,21 @@
+package FunctionalComplexesExample
+
+kind Organization {
+    functional-complexes
+    name : string
+}
+
+kind University {
+    functional-complexes
+    foundedAt : date { const }
+    @componentOf [1] <>-- [1..*] Department
+}
+
+kind Department {
+    functional-complexes
+    code : number
+}
+
+subkind PublicUniversity specializes University {
+    functional-complexes
+}

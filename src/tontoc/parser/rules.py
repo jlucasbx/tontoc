@@ -40,8 +40,9 @@ class ParserRules(ABC):
     _source_file: SourceFile | None
 
     def p_program(self, p: Any) -> None:
-        """program : statements"""
-        p[0] = p[1]
+        """program : statements
+        | empty"""
+        p[0] = p[1] if p[1] is not None else []
 
     def p_statements(self, p: Any) -> None:
         """statements : statements statement
@@ -206,13 +207,7 @@ class ParserRules(ABC):
         )
 
     def p_attr_name(self, p: Any) -> None:
-        """attr_name : ID
-        | TYPE_NUMBER
-        | TYPE_STRING
-        | TYPE_BOOLEAN
-        | TYPE_DATE
-        | TYPE_TIME
-        | TYPE_DATETIME"""
+        """attr_name : ID"""
         p[0] = Identifier.of(p.slice[1])
 
     def p_type_expr(self, p: Any) -> None:
@@ -256,7 +251,8 @@ class ParserRules(ABC):
         | ST_HISTORICAL_ROLE_MIXIN
         | ST_EVENT
         | ST_SITUATION
-        | ST_PROCESS"""
+        | ST_PROCESS
+        | ST_RELATOR"""
         p[0] = p[1]
 
     def p_class_decl(self, p: Any) -> None:
@@ -264,11 +260,13 @@ class ParserRules(ABC):
         body = p[4]
         rels = [m for m in body if isinstance(m, InternalRelation)]
         attrs = [m for m in body if isinstance(m, Attribute)]
+        nature = next((m for m in body if isinstance(m, str)), None)
         p[0] = ClassDecl(
             name=p[2],
             stereotype=p[1],
             attributes=attrs,
             internal_relations=rels,
+            nature=nature,
             superclasses=p[3],
         )
 
@@ -296,6 +294,7 @@ class ParserRules(ABC):
     def p_class_member(self, p: Any) -> None:
         """class_member : internal_relation
         | attribute
+        | KW_FUNCTIONAL_COMPLEXES
         | error"""
         if self._is_error(p, 1):
             p.parser.errok()

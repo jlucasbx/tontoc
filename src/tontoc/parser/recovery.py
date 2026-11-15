@@ -32,6 +32,7 @@ TOP_LEVEL_TOKENS: set[str] = {
     "ST_EVENT",
     "ST_SITUATION",
     "ST_PROCESS",
+    "ST_RELATOR",
     "AT",
 }
 

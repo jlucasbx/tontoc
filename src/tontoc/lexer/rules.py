@@ -33,6 +33,7 @@ class LexerRules(ABC):
         "subkind": "ST_SUBKIND",
         "phase": "ST_PHASE",
         "role": "ST_ROLE",
+        "relator": "ST_RELATOR",
         "historicalRole": "ST_HISTORICAL_ROLE",
         # -------------------------------------------------------------------------
         # Estereótipos de relações

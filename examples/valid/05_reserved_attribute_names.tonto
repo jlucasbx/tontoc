@@ -1,0 +1,9 @@
+package ReservedAttributeNames
+
+kind Product {
+    value : number
+    quality : string
+    mode : string
+    role : string
+    phase : string
+}
