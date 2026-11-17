@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tontoc.parser.ast import ClassDecl, DatatypeDecl, Identifier
+from tontoc.reader import SourceFile
 from tontoc.semantics.context import SemanticContext
 from tontoc.semantics.diagnose import SemanticDiagnostic
 from tontoc.semantics.kinds import SemanticErrorKind
@@ -62,7 +64,41 @@ class InvalidCategoryReferenceRule(SemanticRule):
             context.errors.append(err)
 
 
+class AttributeNameConflictRule(SemanticRule[ClassDecl | DatatypeDecl]):
+    target_nodes = (ClassDecl, DatatypeDecl)
+
+    def __init__(self) -> None:
+        self._attributes: list[tuple[Identifier, SourceFile, str | None]] = []
+
+    def check_node(
+        self, node: ClassDecl | DatatypeDecl, context: SemanticContext
+    ) -> bool:
+        assert context.source_file is not None
+        for attr in node.attributes:
+            self._attributes.append(
+                (attr.name, context.source_file, context.current_package)
+            )
+        return True
+
+    def check_post(self, context: SemanticContext) -> None:
+        for attr_name, source_file, package in self._attributes:
+            sym = context.symbol_table.lookup(attr_name, package=package)
+            if sym is not None:
+                context.errors.append(
+                    SemanticDiagnostic(
+                        lineno=attr_name.lineno,
+                        column=source_file.find_column(attr_name.lexpos),
+                        source_file=source_file,
+                        value=str(attr_name),
+                        kind=SemanticErrorKind.ATTRIBUTE_NAME_CONFLICT,
+                        found_category=sym.category,
+                    )
+                )
+        self._attributes.clear()
+
+
 __all__ = [
+    "AttributeNameConflictRule",
     "InvalidCategoryReferenceRule",
     "UnresolvedReferenceRule",
 ]

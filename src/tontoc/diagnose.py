@@ -8,6 +8,9 @@ from tontoc.reader import SourceFile
 
 
 class Diagnose(ABC):
+    label: str = "error:"
+    accent_color: Style = Style.BRIGHT_RED
+
     def __init__(
         self,
         lineno: int,
@@ -37,7 +40,7 @@ class Diagnose(ABC):
         pass
 
     def format(self, color: bool = False) -> str:
-        error_prefix = Style.BOLD("error:", Style.BRIGHT_RED, enabled=color)
+        error_prefix = Style.BOLD(self.label, self.accent_color, enabled=color)
         message_text = Style.BOLD(self.message, enabled=color)
         arrow = Style.BOLD("-->", Style.CYAN, enabled=color)
         gutter_bar = Style.BOLD("|", Style.CYAN, enabled=color)
@@ -57,7 +60,7 @@ class Diagnose(ABC):
             lines.append(f" {line_no_str} {gutter_bar} {self.source_line}")
         caret_padding = " " * max(self.column - 1, 0)
         carets = Style.BOLD(
-            "^" * max(len(self.value), 1), Style.BRIGHT_RED, enabled=color
+            "^" * max(len(self.value), 1), self.accent_color, enabled=color
         )
         lines.append(f" {empty_gutter} {gutter_bar} {caret_padding}{carets}")
         if self.suggestion:

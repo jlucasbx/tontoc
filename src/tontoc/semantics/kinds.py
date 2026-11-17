@@ -21,6 +21,7 @@ class SemanticErrorKind(StrEnum):
     DUPLICATE_IMPORT = "duplicate_import"
     SELF_IMPORT = "self_import"
     MISPLACED_IMPORT = "misplaced_import"
+    UNDEFINED_IMPORT = "undefined_import"
     DUPLICATE_CLASS = "duplicate_class"
     DUPLICATE_DATATYPE = "duplicate_datatype"
     DUPLICATE_ENUM = "duplicate_enum"
@@ -29,6 +30,20 @@ class SemanticErrorKind(StrEnum):
     INVALID_RELATION_STEREOTYPE = "invalid_relation_stereotype"
     INVALID_CLASS_NAME = "invalid_class_name"
     INVALID_DATATYPE_NAME = "invalid_datatype_name"
+    ATTRIBUTE_NAME_CONFLICT = "attribute_name_conflict"
+    MODE_PATTERN = "mode_pattern"
+    RELATOR_PATTERN = "relator_pattern"
+    RELATOR_INSUFFICIENT_MEDIATIONS = "relator_insufficient_mediations"
+    SUBKIND_PATTERN = "subkind_pattern"
+    SUBKIND_WITHOUT_KIND = "subkind_without_kind"
+    PHASE_PATTERN = "phase_pattern"
+    PHASE_WITHOUT_KIND = "phase_without_kind"
+    PHASE_WITHOUT_SIBLING = "phase_without_sibling"
+    ROLE_PATTERN = "role_pattern"
+    ROLE_WITHOUT_KIND = "role_without_kind"
+    ROLE_MIXIN_PATTERN = "role_mixin_pattern"
+    ROLE_MIXIN_INSUFFICIENT_ROLES = "role_mixin_insufficient_roles"
+    ROLE_MIXIN_DISTINCT_KINDS = "role_mixin_distinct_kinds"
 
 
 __all__ = ["SemanticErrorKind"]

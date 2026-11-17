@@ -1,0 +1,7 @@
+package UndefinedImportExample
+
+import NonExistentPackage
+
+kind Person {
+    name : string
+}

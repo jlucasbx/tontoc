@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from tontoc.colors import Style
 from tontoc.diagnose import Diagnose
 from tontoc.semantics.kinds import SemanticErrorKind
 from tontoc.semantics.symbols import ReferenceContext, SymbolCategory
@@ -99,6 +100,11 @@ class SemanticDiagnostic(Diagnose):
                 self.suggestion = (
                     "Declarações 'import' devem aparecer no cabeçalho do arquivo, antes das declarações de elementos do modelo."
                 )
+            case SemanticErrorKind.UNDEFINED_IMPORT:
+                self.message = (
+                    f"Pacote importado '{self.value}' não foi encontrado no modelo"
+                )
+                self.suggestion = f"Verifique o nome do pacote '{self.value}' ou inclua o arquivo que declara 'package {self.value}'."
             case SemanticErrorKind.DUPLICATE_CLASS:
                 self.message = f"Classe '{self.value}' já declarada no pacote"
                 self.suggestion = f"Identificadores de classe devem ser únicos no pacote. Renomeie a declaração duplicada de '{self.value}'."
@@ -149,9 +155,41 @@ class SemanticDiagnostic(Diagnose):
                     self.suggestion = "Novos tipos (datatype) não podem conter números."
                 else:
                     self.suggestion = "Novos tipos (datatype) devem iniciar com letra, sem números ou sublinhados."
+            case SemanticErrorKind.ATTRIBUTE_NAME_CONFLICT:
+                cat = self.found_category or "elemento"
+                self.message = (
+                    f"Nome de atributo '{self.value}' conflita com {cat} declarado no escopo"
+                )
+                self.suggestion = f"Atributos não podem ter o mesmo nome de classes, datatypes ou enums ('{self.value}'). Renomeie o atributo."
+            case SemanticErrorKind.RELATOR_INSUFFICIENT_MEDIATIONS:
+                self.message = f"Relator '{self.value}' requer pelo menos duas relações '@mediation'"
+                self.suggestion = f"Declare ao menos duas relações '@mediation [1..*] -- [1..*] <Classe>' dentro de '{self.value}' e uma relação externa '@material' entre as classes mediadas."
+            case SemanticErrorKind.SUBKIND_WITHOUT_KIND:
+                self.message = f"Classe subkind '{self.value}' não possui uma classe mãe do tipo 'kind'"
+                self.suggestion = f"Faça '{self.value}' especializar uma classe 'kind' (ex.: 'subkind {self.value} specializes NomeDoKind')."
+            case SemanticErrorKind.PHASE_WITHOUT_KIND:
+                self.message = f"Classe phase '{self.value}' não possui uma classe mãe do tipo 'kind'"
+                self.suggestion = f"Faça '{self.value}' especializar uma classe 'kind' (ex.: 'phase {self.value} specializes NomeDoKind')."
+            case SemanticErrorKind.PHASE_WITHOUT_SIBLING:
+                self.message = f"Classe phase '{self.value}' não possui pelo menos uma classe irmã do tipo 'phase'"
+                self.suggestion = f"Declare ao menos outra classe 'phase' especializando a mesma superclasse que '{self.value}'."
+            case SemanticErrorKind.ROLE_WITHOUT_KIND:
+                self.message = f"Classe role '{self.value}' não possui uma classe mãe do tipo 'kind'"
+                self.suggestion = f"Faça '{self.value}' especializar uma classe 'kind' (ex.: 'role {self.value} specializes NomeDoKind')."
+            case SemanticErrorKind.ROLE_MIXIN_INSUFFICIENT_ROLES:
+                self.message = f"Classe roleMixin '{self.value}' requer pelo menos duas classes 'role' herdando de 'kind's diferentes"
+                self.suggestion = f"Declare ao menos duas classes 'role' especializando '{self.value}' e herdando de classes 'kind' distintas."
+            case SemanticErrorKind.ROLE_MIXIN_DISTINCT_KINDS:
+                self.message = f"Classe roleMixin '{self.value}' requer classes 'role' que herdem de classes 'kind' diferentes"
+                self.suggestion = f"Faça as classes 'role' de '{self.value}' especializarem pelo menos duas classes 'kind' distintas."
             case _:
                 self.message = f"Erro semântico próximo a '{self.value}'"
                 self.suggestion = None
 
 
-__all__ = ["SemanticDiagnostic", "SemanticErrorKind"]
+class SemanticWarning(SemanticDiagnostic):
+    label: str = "warning:"
+    accent_color: Style = Style.BRIGHT_YELLOW
+
+
+__all__ = ["SemanticDiagnostic", "SemanticErrorKind", "SemanticWarning"]

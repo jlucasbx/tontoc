@@ -4,10 +4,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tontoc.diagnose import Diagnose
-from tontoc.parser.ast import TokenLike
+from tontoc.parser.ast import ASTNode, TokenLike
 from tontoc.reader import SourceFile
-from tontoc.semantics.diagnose import SemanticDiagnostic
+from tontoc.semantics.diagnose import SemanticDiagnostic, SemanticWarning
 from tontoc.semantics.kinds import SemanticErrorKind
+from tontoc.semantics.patterns import PatternFinding
 from tontoc.semantics.symbols import ReferenceContext, SymbolCategory, SymbolTable
 
 
@@ -15,9 +16,19 @@ from tontoc.semantics.symbols import ReferenceContext, SymbolCategory, SymbolTab
 class SemanticContext:
     symbol_table: SymbolTable = field(default_factory=SymbolTable)
     errors: list[Diagnose] = field(default_factory=list)
+    warnings: list[Diagnose] = field(default_factory=list)
+    patterns: list[PatternFinding] = field(default_factory=list)
+    file_units: list[tuple[SourceFile, list[ASTNode]]] = field(default_factory=list)
     source_file: SourceFile | None = None
     current_package: str | None = None
     has_package: bool = False
+    _package_index: tuple[dict[str, list[ASTNode]], dict[str, list[str]]] | None = field(
+        default=None, init=False, repr=False
+    )
+
+    def register_file(self, source_file: SourceFile, nodes: list[ASTNode]) -> None:
+        self.file_units.append((source_file, nodes))
+        self._package_index = None
 
     def reset_file(self, source_file: SourceFile) -> None:
         self.source_file = source_file
@@ -26,23 +37,35 @@ class SemanticContext:
 
     def clear(self) -> None:
         self.errors.clear()
+        self.warnings.clear()
+        self.patterns.clear()
+        self.file_units.clear()
         self.symbol_table.clear()
         self.source_file = None
         self.current_package = None
         self.has_package = False
+        self._package_index = None
 
-    def report_error(
+    def record_pattern(self, finding: PatternFinding) -> None:
+        if finding.package is None:
+            finding.package = self.current_package
+        if finding.source_file is None:
+            finding.source_file = self.source_file
+        self.patterns.append(finding)
+
+    def _build_diagnostic(
         self,
+        diagnostic_cls: type[SemanticDiagnostic],
         token: TokenLike | None,
-        kind: SemanticErrorKind,
+        kind: SemanticErrorKind | None,
         **kwargs: Any,
-    ) -> None:
+    ) -> SemanticDiagnostic:
         assert self.source_file is not None
         lineno = token.lineno if token is not None else 1
         lexpos = token.lexpos if token is not None else 0
         col = self.source_file.find_column(lexpos)
         val = kwargs.pop("value", str(token.value) if token is not None else "")
-        err = SemanticDiagnostic(
+        return diagnostic_cls(
             lineno=lineno,
             column=col,
             source_file=self.source_file,
@@ -50,7 +73,24 @@ class SemanticContext:
             kind=kind,
             **kwargs,
         )
+
+    def report_error(
+        self,
+        token: TokenLike | None,
+        kind: SemanticErrorKind,
+        **kwargs: Any,
+    ) -> None:
+        err = self._build_diagnostic(SemanticDiagnostic, token, kind, **kwargs)
         self.errors.append(err)
+
+    def report_warning(
+        self,
+        token: TokenLike | None,
+        kind: SemanticErrorKind | None = None,
+        **kwargs: Any,
+    ) -> None:
+        warn = self._build_diagnostic(SemanticWarning, token, kind, **kwargs)
+        self.warnings.append(warn)
 
     def record_reference(
         self,
