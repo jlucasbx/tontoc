@@ -26,12 +26,22 @@ from tontoc.semantics.rules.gensets import (
 from tontoc.semantics.rules.imports import (
     ImportPlacementRule,
     ImportRegistrationRule,
+    UndefinedImportRule,
 )
 from tontoc.semantics.rules.packages import (
     PackagePresenceRule,
     PackageRegistrationRule,
 )
+from tontoc.semantics.rules.patterns import (
+    ModePatternRule,
+    PhasePatternRule,
+    RelatorPatternRule,
+    RoleMixinPatternRule,
+    RolePatternRule,
+    SubkindPatternRule,
+)
 from tontoc.semantics.rules.references import (
+    AttributeNameConflictRule,
     InvalidCategoryReferenceRule,
     UnresolvedReferenceRule,
 )
@@ -48,6 +58,7 @@ def build_rules() -> tuple[SemanticRule, ...]:
         PackageRegistrationRule(),
         ImportPlacementRule(),
         ImportRegistrationRule(),
+        UndefinedImportRule(),
         ClassNameRule(),
         ClassRegistrationRule(),
         ClassSpecializationRule(),
@@ -67,10 +78,18 @@ def build_rules() -> tuple[SemanticRule, ...]:
         RelationEndpointRule(),
         UnresolvedReferenceRule(),
         InvalidCategoryReferenceRule(),
+        AttributeNameConflictRule(),
+        ModePatternRule(),
+        RelatorPatternRule(),
+        SubkindPatternRule(),
+        PhasePatternRule(),
+        RolePatternRule(),
+        RoleMixinPatternRule(),
     )
 
 
 __all__ = [
+    "AttributeNameConflictRule",
     "ClassAttributeRule",
     "ClassInternalRelationRule",
     "ClassNameRule",
@@ -88,11 +107,18 @@ __all__ = [
     "ImportPlacementRule",
     "ImportRegistrationRule",
     "InvalidCategoryReferenceRule",
+    "ModePatternRule",
     "PackagePresenceRule",
     "PackageRegistrationRule",
+    "PhasePatternRule",
     "RelationEndpointRule",
     "RelationNameRule",
     "RelationStereotypeRule",
+    "RelatorPatternRule",
+    "RoleMixinPatternRule",
+    "RolePatternRule",
+    "SubkindPatternRule",
+    "UndefinedImportRule",
     "UnresolvedReferenceRule",
     "build_rules",
 ]

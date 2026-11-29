@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from tontoc.diagnose import Diagnose
 from tontoc.lexer import LexerAnalyzer
@@ -8,12 +8,15 @@ from tontoc.parser.analyzer import ParserAnalyzer
 from tontoc.parser.ast import ASTNode
 from tontoc.reader import SourceFile
 from tontoc.semantics.analyzer import SemanticAnalyzer
+from tontoc.semantics.patterns import PatternFinding
 
 
 @dataclass
 class CompilationResult:
     result: list[ASTNode]
     errors: list[Diagnose]
+    warnings: list[Diagnose] = field(default_factory=list)
+    patterns: list[PatternFinding] = field(default_factory=list)
 
 
 class CompilerFrontend:
@@ -41,10 +44,20 @@ class CompilerFrontend:
                 e.column,
             )
         )
+        all_warnings = sorted(
+            semantic_res.warnings,
+            key=lambda w: (
+                file_order.get(w.source_file.file_path, len(file_order)),
+                w.lineno,
+                w.column,
+            ),
+        )
 
         return CompilationResult(
             result=semantic_res.result,
             errors=all_errors,
+            warnings=all_warnings,
+            patterns=semantic_res.patterns,
         )
 
 

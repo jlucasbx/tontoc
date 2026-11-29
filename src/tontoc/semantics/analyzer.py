@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from tontoc.diagnose import Diagnose
 from tontoc.parser.analyzer import ParserResult
 from tontoc.parser.ast import ASTNode
 from tontoc.semantics.context import SemanticContext
+from tontoc.semantics.patterns import PatternFinding
 from tontoc.semantics.rule import SemanticRule
 from tontoc.semantics.rules import build_rules
 
@@ -14,6 +15,8 @@ from tontoc.semantics.rules import build_rules
 class SemanticResult:
     result: list[ASTNode]
     errors: list[Diagnose]
+    warnings: list[Diagnose] = field(default_factory=list)
+    patterns: list[PatternFinding] = field(default_factory=list)
 
 
 class SemanticAnalyzer:
@@ -41,14 +44,25 @@ class SemanticAnalyzer:
         files: list[ParserResult],
     ) -> SemanticResult:
         self.context.clear()
-        all_nodes: list[ASTNode] = []
 
         for parsed in files:
-            all_nodes.extend(self._analyze_file(parsed))
+            self._analyze_file(parsed)
 
         self._run_post_rules()
 
-        return SemanticResult(result=all_nodes, errors=list(self.context.errors))
+        all_nodes: list[ASTNode] = []
+        for source_file, nodes in self.context.file_units:
+            for node in nodes:
+                if getattr(node, "source_file", None) is None:
+                    node.source_file = source_file
+                all_nodes.append(node)
+
+        return SemanticResult(
+            result=all_nodes,
+            errors=list(self.context.errors),
+            warnings=list(self.context.warnings),
+            patterns=list(self.context.patterns),
+        )
 
     def _analyze_file(
         self,
@@ -57,9 +71,7 @@ class SemanticAnalyzer:
         self.context.reset_file(parsed_file.source_file)
         self._run_file_rules(parsed_file.nodes)
         valid_nodes = self._get_valid_nodes(parsed_file.nodes)
-        for node in valid_nodes:
-            if getattr(node, "source_file", None) is None:
-                node.source_file = parsed_file.source_file
+        self.context.register_file(parsed_file.source_file, valid_nodes)
         return valid_nodes
 
     def _get_valid_nodes(
