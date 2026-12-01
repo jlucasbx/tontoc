@@ -5,7 +5,7 @@ import os
 class Args:
     def __init__(self, argv: list[str] | None = None):
         parser = argparse.ArgumentParser(
-            description="TONTO (Textual Ontology Language) syntactic analyzer"
+            description="TONTO (Textual Ontology Language) syntactic and semantic analyzer"
         )
         parser.add_argument("source_path", help="Path to a .tonto source file or directory")
         parser.add_argument(

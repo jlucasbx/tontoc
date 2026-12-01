@@ -7,11 +7,12 @@ from tontoc.lexer.diagnose import LexerDiagnostic
 from tontoc.lib import analyze
 from tontoc.parser.diagnose import ParserDiagnostic
 from tontoc.parser.kinds import ParserErrorKind
+from tontoc.pattern_reporter import PatternReporter
 from tontoc.reader import SourceFile
-from tontoc.reporter import Reporter
 from tontoc.semantics.analyzer import SemanticAnalyzer
 from tontoc.semantics.diagnose import SemanticDiagnostic
 from tontoc.semantics.kinds import SemanticErrorKind
+from tontoc.semantics.patterns import PatternFinding, PatternStatus
 from tontoc.semantics.symbols import PackageScope, Symbol, SymbolReference, SymbolTable
 
 
@@ -27,7 +28,9 @@ __all__ = [
     "PackageScope",
     "ParserDiagnostic",
     "ParserErrorKind",
-    "Reporter",
+    "PatternFinding",
+    "PatternReporter",
+    "PatternStatus",
     "SemanticAnalyzer",
     "SemanticDiagnostic",
     "SemanticErrorKind",
