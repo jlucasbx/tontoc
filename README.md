@@ -12,17 +12,18 @@ Projeto desenvolvido para a disciplina de **Compiladores** do Departamento de Co
 - [Vídeo de Apresentação](#vídeo-de-apresentação)
 - [Arquitetura do Compilador](#arquitetura-do-compilador)
   - [Pipeline de Processamento](#pipeline-de-processamento)
-  - [Separação de Responsabilidades](#separação-de-responsabilidades)
-  - [Análise Semântica e Integridade Ontológica](#análise-semântica-e-integridade-ontológica)
+  - [Padrões de Projeto de Ontologias (ODPs)](#padrões-de-projeto-de-ontologias-odps)
   - [Decisões de Projeto](#decisões-de-projeto)
-    - [1. Recuperação de Erros e Sincronização Sintática](#1-recuperação-de-erros-e-sincronização-sintática)
-    - [2. Validação de Identificadores na Camada Semântica](#2-validação-de-identificadores-na-camada-semântica)
+    - [1. Abstração Compartilhada para Padrões de `genset`](#1-abstração-compartilhada-para-padrões-de-genset)
+    - [2. Validação de ODPs em Múltiplos Arquivos](#2-validação-de-odps-em-múltiplos-arquivos)
+    - [3. Coerção Direta na AST](#3-coerção-direta-na-ast)
 - [Estrutura do Repositório](#estrutura-do-repositório)
 - [Como Executar](#como-executar)
 - [Saídas e Relatórios Gerados](#saídas-e-relatórios-gerados)
-  - [1. Tabela de Síntese Sintática](#1-tabela-de-síntese-sintática)
-  - [2. Detalhamento dos Construtos (Quantos e Quais)](#2-detalhamento-dos-construtos-quantos-e-quais)
-  - [3. Relatório de Erros e Sugestões Contextualizadas](#3-relatório-de-erros-e-sugestões-contextualizadas)
+  - [1. Análise Semântica de Padrões (ODPs)](#1-análise-semântica-de-padrões-odps)
+  - [2. Lista de Avisos (Coerções e Sobrecarregamentos)](#2-lista-de-avisos-coerções-e-sobrecarregamentos)
+  - [3. Lista de Erros e Sugestões](#3-lista-de-erros-e-sugestões)
+- [Conjunto de Exemplos e Validação](#conjunto-de-exemplos-e-validação)
 
 ---
 
@@ -30,26 +31,26 @@ Projeto desenvolvido para a disciplina de **Compiladores** do Departamento de Co
 
 O **`tontoc`** é um *front-end* modular para a linguagem TONTO (*Textual Ontology Language*), a variante declarativa e textual da especificação ontológica OntoUML.
 
-Nesta segunda etapa do projeto (**Trabalho 2**), o compilador foi expandido da camada puramente léxica para um pipeline completo de análise sintática e semântica:
+Partindo do pipeline léxico, sintático e de checagens semânticas base construído nas etapas anteriores, nesta terceira etapa do projeto (**Trabalho 3**) o analisador semântico foi expandido para validar **Padrões de Projeto de Ontologias (*Ontology Design Patterns*, ODPs)**, identificar padrões incompletos por **sobrecarregamento** e aplicar **coerção** para correção de erros. O fluxo completo compreende:
 
-1. **Análise Léxica (*Lexer*)**: Conversão do fluxo de caracteres em tokens tipados com preservação de coordenadas (linha, coluna e deslocamento dimensional).
-2. **Análise Sintática (*Parser*)**: Implementação de analisador sintático ascendente LALR(1) via `ply.yacc` (compatível com a especificação Yacc/Bison), validando regras de escopo, ordem de declarações e construindo a Árvore de Sintaxe Abstrata (AST).
-3. **Análise Semântica (*Semantics*)**: Tabela de símbolos multiescopo com suporte a pacotes (*namespaces*), resolução e tipagem de atributos, verificação de herança cíclica, integridade de generalizações (*gensets*) e checagem de tipos nativos e customizados.
-4. **Relatórios e Diagnóstico**: Geração automática da **Tabela de Síntese** dos construtos identificados (*quantos e quais*) e **Relatório de Erros com Sugestões** no padrão de compiladores modernos (Rust/Clang).
+1. **Análise Léxica (*Lexer*)**: Conversão do fluxo de caracteres em tokens tipados com registro de posição (linha e coluna).
+2. **Análise Sintática (*Parser*)**: Analisador sintático ascendente LALR(1) via `ply.yacc` (compatível com a especificação Yacc/Bison), validando a estrutura gramatical e construindo a Árvore de Sintaxe Abstrata (AST).
+3. **Análise Semântica e Validação de ODPs (*Semantics*)**: Além das checagens semânticas base (escopos por pacote, resolução de tipos/referências e integridade taxonômica), realiza a validação dos seis padrões de projeto ontológicos (*Subkind*, *Role*, *Phase*, *Relator*, *Mode* e *RoleMixin*), com tratamento de erros por **coerção** e identificação de padrões incompletos por **sobrecarregamento**.
+4. **Relatórios e Diagnóstico**: Geração automática do relatório de **Análise Semântica de Padrões (ODPs)**, separando padrões completos e incompletos (por sobrecarregamento), acompanhado da **Lista de Avisos (Coerções e Sobrecarregamentos)** e da **Lista de Erros e Sugestões**.
 
 ---
 
 ## Vídeo de Apresentação
 
-Demonstração prática e explicação detalhada da implementação do analisador sintático-semântico:
+Demonstração prática e explicação detalhada da implementação dos padrões de projeto de ontologias no analisador semântico:
 
-🎥 **[Assistir ao Vídeo de Apresentação](https://fhf9m7hwgjvfn4py.public.blob.vercel-storage.com/video-apresentacao-02.mp4)**
+🎥 **[Assistir ao Vídeo de Apresentação](https://fhf9m7hwgjvfn4py.public.blob.vercel-storage.com/video-apresentacao-03.mp4)**
 
 ---
 
 ## Arquitetura do Compilador
 
-O projeto foi estruturado seguindo rigorosamente a separação de responsabilidades em camadas desacopladas. O fluxo é orquestrado pela classe `CompilerFrontend`, que encadeia a leitura, tokenização, geração da AST, validação semântica e emissão de relatórios.
+O projeto foi organizado em camadas independentes. O fluxo é coordenado pela classe `CompilerFrontend`, que encadeia a leitura, tokenização, geração da AST, validação semântica (incluindo ODPs, coerção e sobrecarregamento) e emissão de relatórios.
 
 ### Pipeline de Processamento
 
@@ -58,7 +59,7 @@ O projeto foi estruturado seguindo rigorosamente a separação de responsabilida
                 │
                 ▼
       ┌──────────────────┐
-      │  Source Reader   │  Leitura resiliente com decodificação UTF-8 e busca recursiva
+      │  Source Reader   │  Leitura de arquivos .tonto e busca em subdiretórios
       └─────────┬────────┘
                 │ SourceFile (conteúdo textual, índice de linhas e coordenadas)
                 ▼
@@ -73,12 +74,12 @@ O projeto foi estruturado seguindo rigorosamente a separação de responsabilida
                 │ Nós da AST (PackageDecl, ClassDecl, DatatypeDecl, GensetDecl, ...)
                 ▼
       ┌──────────────────┐
-      │ SemanticAnalyzer │  Tabela de símbolos, escopos por pacote, tipos e validações
+      │ SemanticAnalyzer │  Tabela de símbolos, checagens base, validação de ODPs, coerção e sobrecarregamento
       └─────────┬────────┘
-                │ Nós validados + Coleção Unificada de Diagnósticos
+                │ Nós validados + Padrões (ODPs) + Avisos + Erros Unificados
                 ▼
       ┌──────────────────┐
-      │     Reporter     │  Consolidação da Síntese Sintática, Quantos/Quais e Diagnósticos
+      │ PatternReporter  │  Relatório de ODPs (completos/incompletos), Avisos e Erros
       └─────────┬────────┘
                 │ Relatório textual formatado (ANSI / Texto puro com NO_COLOR)
                 ▼
@@ -87,73 +88,48 @@ O projeto foi estruturado seguindo rigorosamente a separação de responsabilida
       └──────────────────┘
 ```
 
-### Separação de Responsabilidades
+### Padrões de Projeto de Ontologias (ODPs)
 
-O pacote `src/tontoc` é subdividido nos seguintes módulos:
+Na etapa final da análise semântica, o `tontoc` valida os seis padrões de projeto ontológicos especificados para o Trabalho 3. A análise distingue três situações:
 
-- **`tontoc.reader`**:
-  - `SourceFile`: Encapsula o código-fonte, mapeia coordenadas dimensionais (linha e coluna) a partir de deslocamentos absolutos e extrai contextos de texto para relatórios diagnósticos.
-  - `read_source`, `read_file`, `read_directory`: Carregam arquivos individuais ou percorrem diretórios recursivamente (`*.tonto`), viabilizando a análise unificada de modelos ontológicos distribuídos em múltiplos arquivos.
+- **Padrão completo**: todos os elementos estruturais exigidos pelo padrão estão presentes (mesmo quando modificadores, heranças ou cardinalidades precisaram ser ajustados por **coerção**).
+- **Coerção (`warning`)**: correção automática de desvios locais — como modificadores ausentes/proibidos em `genset`, cláusula `specializes` omitida ou cardinalidades fora da especificação — aplicando o ajuste diretamente na AST e emitindo um aviso com sugestão.
+- **Padrão incompleto por sobrecarregamento (`warning` / `error`)**: identificação de uma estrutura parcial do padrão quando um elemento estrutural obrigatório foi omitido — sintetizando o nó correspondente com aviso (`warning`) quando aplicável (como um `genset` ausente ou uma relação `@material` ausente no relator), ou emitindo erro (`error`) quando não há síntese possível (como relações obrigatórias ausentes no modo).
 
-- **`tontoc.lexer`**:
-  - `LexerRules`: Tabela declarativa de tokens, palavras-chave de estereótipos ontológicos (`kind`, `subkind`, `role`, `phase`, etc.), tipos de dados nativos, operadores de agregação (`<>--`, `--<>`, `--`), delimitadores e comentários (`//` e `/* ... */`).
-  - `LexerAnalyzer`: Instancia o motor `ply.lex`, expõe o iterador `TokenStream` para consumo sob demanda pelo analisador sintático e gerencia o registro de caracteres ilegais e tokens malformados.
-  - `LexerDiagnostic`: Diagnósticos léxicos especializados com recuperação via avanço de ponteiro.
-
-- **`tontoc.parser`**:
-  - `rules.ParserRules`: Define formalmente a gramática livre de contexto por meio de funções `p_*` decoradas com regras de produção em notação BNF, precedência de operadores e pontos de recuperação sintática (`error`).
-  - `analyzer.ParserAnalyzer`: Orquestra o compilador LALR(1) do `ply.yacc`, gerencia tabelas de ação e executa o *parsing* com rastreamento posicional dimensional (`tracking=True`).
-  - `ast`: Hierarquia de nós da Árvore de Sintaxe Abstrata (`PackageDecl`, `ClassDecl`, `DatatypeDecl`, `EnumDecl`, `GensetDecl`, `RelationDecl`, `InternalRelation`, `Attribute`, `Identifier`, etc.).
-  - `recovery.ParserRecovery` & `diagnose.ParserDiagnostic`: Tratamento contextual de falhas sintáticas com sugestões direcionadas de correção.
-
-- **`tontoc.semantics`**:
-  - `symbols.SymbolTable` & `symbols.PackageScope`: Gerenciamento de símbolos em múltiplos escopos, garantindo isolamento entre pacotes e resolução de referências entre arquivos importados.
-  - `analyzer.SemanticAnalyzer`: Motor de validação que aplica as regras de negócio ontológicas divididas em checagens por arquivo, por nó da AST e pós-processamento global.
-  - `rules.*`: Regras semânticas especializadas para pacotes (`packages.py`), classes (`classes.py`), tipos de dados (`datatypes.py`), enums (`enums.py`), generalizações (`gensets.py`), relações (`relations.py`) e importações (`imports.py`).
-
-- **`tontoc.reporter`**:
-  - `ModelSummary`: Coleta e agrega as entidades da AST, categorizando classes por pacote de pertencimento, relações internas por classe hospedeira, relações externas, tipos derivados, generalizações e instâncias.
-  - `Reporter`: Gera o relatório em duas visões complementares (Tabela de Síntese Quantitativa com detalhamento descritivo e Relatório de Erros Contextuais).
-
-- **`tontoc.frontend`**:
-  - `CompilerFrontend`: Ponto central de integração que executa o pipeline em sequência e unifica todos os diagnósticos ordenados por arquivo, linha e coluna.
-
-- **`tontoc.cli` & `tontoc.args`**:
-  - Interface de linha de comando com suporte a arquivos, diretórios e respeito à especificação [NO_COLOR](https://no-color.org).
-
----
-
-### Análise Semântica e Integridade Ontológica
-
-Após a construção da Árvore de Sintaxe Abstrata (AST), o analisador semântico valida a coerência lógica e as regras do modelo conceitual:
-
-- **Escopos por Pacote**: Cada arquivo `.tonto` declara seu pacote correspondente. Classes, enums e tipos são registrados em uma tabela de símbolos multiescopo (`SymbolTable`), permitindo o isolamento entre pacotes e a resolução cruzada de dependências via declarações `import`.
-- **Validação e Resolução de Tipos**: Todo tipo atribuído a atributos de classes ou `datatype` é verificado contra os seis tipos nativos da linguagem (`number`, `string`, `boolean`, `date`, `time`, `datetime`) e contra os tipos derivados ou enums legitimamente declarados no escopo.
-- **Integridade na Hierarquia de Herança**: Proíbe auto-especialização (`Person specializes Person`), descarta declarações redundantes de superclasses e previne a formação de ciclos taxonômicos infinitos na cláusula `specializes`.
-- **Coerência em Generalizações (`genset`)**: Detecta e bloqueia modificadores mutuamente contraditórios (como declarar simultaneamente `disjoint` e `overlapping`, ou `complete` e `incomplete`), além de impedir a repetição de subclasses no mesmo agrupamento e certificar a existência das classes envolvidas.
-- **Validação de Relações**: Garante que o domínio e a imagem das relações (internas e externas) façam referência a classes existentes no escopo, prevenindo relações direcionadas a conceitos indefinidos.
+| Padrão (ODP) | Regra | Estrutura Esperada | Coerções Aplicadas (`warning`) | Incompleto por Sobrecarregamento |
+| :--- | :--- | :--- | :--- | :--- |
+| **Subkind Pattern** | `SubkindPatternRule` | `kind` + 2 ou mais `subkind` + `genset` (`disjoint` obrigatório, `complete` opcional) | Adiciona `disjoint` ausente; infere `specializes` ausente nas subclasses | Sintetiza `genset` (`[disjoint]`) quando há 2 ou mais `subkind` especializando o `kind` sem `genset` |
+| **Role Pattern** | `RolePatternRule` | `kind` + 2 ou mais `role` + `genset` (`disjoint` proibido, `complete` opcional) | Remove `disjoint` indevido; infere `specializes` ausente nas subclasses | Sintetiza `genset` quando há 2 ou mais `role` especializando o `kind` sem `genset` |
+| **Phase Pattern** | `PhasePatternRule` | `kind` + 2 ou mais `phase` + `genset` (`disjoint` obrigatório, `complete` opcional) | Adiciona `disjoint` ausente; infere `specializes` ausente nas subclasses | Sintetiza `genset` (`[disjoint]`) quando há 2 ou mais `phase` especializando o `kind` sem `genset` |
+| **RoleMixin Pattern** | `RoleMixinPatternRule` | `roleMixin` + 2 ou mais `role` herdando de `kind`s distintos + `genset` (`disjoint` e `complete` obrigatórios) | Adiciona `disjoint` e/ou `complete` ausentes; infere `specializes` ausente nas subclasses | Sintetiza `genset` (`[disjoint complete]`) quando há 2 ou mais `role` de `kind`s distintos especializando o `roleMixin` sem `genset` |
+| **Relator Pattern** | `RelatorPatternRule` | `relator` + 2 ou mais `@mediation` (`[1..*] -- [1..*]`) + relação externa `@material` (`[1..*] -- [1..*]`) entre os papéis mediados | Coage cardinalidades inválidas ou ausentes em `@mediation` e `@material` para `[1..*] -- [1..*]` | Sintetiza relação externa `@material [1..*] -- [1..*]` entre os papéis mediados quando ausente |
+| **Mode Pattern** | `ModePatternRule` | `mode` + `@characterization` (`[1..*] -- [1]`) + `@externalDependence` (`[1..*] -- [1]`) | Coage cardinalidades inválidas ou ausentes em `@characterization` e `@externalDependence` para `[1..*] -- [1]` | Marca o padrão como incompleto e emite `error` quando falta `@characterization`, `@externalDependence` ou ambas |
 
 ---
 
 ### Decisões de Projeto
 
-#### 1. Recuperação de Erros e Sincronização Sintática
+#### 1. Abstração Compartilhada para Padrões de `genset`
 
-Para garantir que a análise não seja interrompida no primeiro erro encontrado, foram implementados mecanismos de sincronização e diagnóstico:
+*Subkind*, *Phase*, *Role* e *RoleMixin* compartilham o mesmo núcleo estrutural baseado em generalizações. Para evitar duplicação de lógica e inconsistências entre regras, toda a mecânica comum foi centralizada em `GensetPatternBase` (`rules/patterns/genset.py`):
 
-- **Tokens de Sincronização (`error`)**: Pontos de recuperação no nível de declarações (`statement : ... | error`), permitindo descartar uma instrução malformada e prosseguir com a leitura da próxima declaração do pacote.
-- **Isolamento de Blocos**: Recuperação em blocos internos de classes (`LBRACE error RBRACE`), tipos de dados e gensets, isolando falhas locais sem corromper o escopo do arquivo.
-- **Precedência e Não-Associatividade**: Resolução determinística de ambiguidades sintáticas (como conflitos de deslocamento/redução em cardinalidades e operadores de relação) por meio da tabela `precedence` do PLY.
-- **Inspeção Heurística no `p_error`**: Captura do token divergente e emissão de mensagens diagnósticas com localização precisa e sugestões objetivas de correção.
+- **Configuração declarativa (`GensetPatternSpec`)**: Cada padrão em `genset_patterns.py` declara seus estereótipos (`general_stereotype`, `specific_stereotype`), restrições de modificadores (`requires_disjoint`, `forbids_disjoint`, `requires_complete`) e o sufixo usado na síntese de `genset`.
+- **Extensibilidade para validações específicas**: Além da configuração base, cada subclasse em `genset_patterns.py` estende `check_post` (e, no caso de `RoleMixinPatternRule`, o casamento e agrupamento de `genset`) para aplicar restrições ontológicas próprias, como exigência de ancestral `kind`, `phase` irmã e `kind`s distintos em `roleMixin`.
+- **Uniformidade de diagnósticos e coerções**: Verificação de estereótipos, ajuste de modificadores, inferência de `specializes` ausente e detecção de `genset` faltante seguem exatamente o mesmo fluxo e formato de aviso em todos os quatro padrões.
 
-#### 2. Validação de Identificadores na Camada Semântica
+#### 2. Validação de ODPs em Múltiplos Arquivos
 
-Diferente do Trabalho 1 — no qual o analisador léxico categorizava tokens diretamente via expressões regulares distintas (`CLASS_ID`, `RELATION_ID`, `INSTANCE_ID`) —, no Trabalho 2 o *lexer* foi unificado para emitir o token canônico `ID`.
+Ontologias reais em TONTO frequentemente distribuem pacotes, classes e relações em arquivos separados ligados por `import`. Por isso, as regras de ODP executam na fase de pós-processamento global (`check_post`):
 
-Essa organização estabelece a separação de papéis entre as etapas:
-- **Desacoplamento Léxico**: O *lexer* opera de forma estritamente *stateless*, reconhecendo sequências alfanuméricas válidas sem atribuir significado conceitual antecipado.
-- **Contexto Gramatical**: O *parser* determina a categoria da entidade pela sua posição na produção sintática (por exemplo, o identificador após `kind` corresponde a uma classe; após `datatype`, a um tipo de dado; e dentro de `enum { ... }`, a instâncias).
-- **Validação Semântica de Nomenclatura**: Convenções de escrita (como classes iniciadas por maiúscula e sem dígitos numéricos) passam a ser verificadas na camada semântica (`ClassNameRule`), gerando diagnósticos contextuais objetivos e acomodando construtos como instâncias de `enum`.
+- **Escopo unificado (`FilePatternScope`)**: Após a validação individual de cada arquivo, `iter_file_scopes` resolve as declarações importadas, permitindo que um `genset` ou um `relator` enxergue classes e relações `@material` declaradas em outros pacotes do projeto.
+- **Análise em duas passagens**: Primeiro são mapeados todos os padrões com `genset` explícito (registrando os `general` já cobertos em `covered_generals`); só na segunda passagem o compilador busca grupos sem `genset` para sintetizá-los, evitando falsos positivos quando a generalização está declarada em outro arquivo.
+
+#### 3. Coerção Direta na AST
+
+Tanto as coerções quanto a síntese de construtos por sobrecarregamento são aplicadas diretamente sobre a AST em memória, sem necessidade de manter uma árvore paralela:
+
+- **Continuidade da análise**: Ajustes em modificadores de `genset`, inclusão de superclasses inferidas, normalização de cardinalidades (`coerce_cardinalities`) e inserção de nós sintetizados (`GensetDecl` e `RelationDecl`) geram avisos (`warning`) sem interromper o pipeline nem mascarar erros reais.
+- **Rastreabilidade completa**: Cada intervenção fica registrada no `PatternFinding` correspondente (`coerced`/`coercions` e `overloaded`/`overloadings`), alimentando simultaneamente o resumo de ODPs e a lista detalhada de avisos.
 
 ---
 
@@ -163,55 +139,48 @@ Essa organização estabelece a separação de papéis entre as etapas:
 tontoc/
 ├── docs/
 │   ├── trabalho-01.md                 # Especificação do Trabalho 1 (Analisador Léxico)
-│   └── trabalho-02.md                 # Especificação do Trabalho 2 (Analisador Sintático-Semântico)
+│   ├── trabalho-02.md                 # Especificação do Trabalho 2 (Analisador Sintático-Semântico)
+│   └── trabalho-03.md                 # Especificação do Trabalho 3 (Analisador Semântico de ODPs)
 ├── examples/
-│   ├── valid/                         # Modelos sintaticamente válidos para teste
-│   │   ├── 01_datatypes_and_classes.tonto
-│   │   ├── 02_relations_and_stereotypes.tonto
-│   │   └── 03_genset_and_instances.tonto
-│   ├── invalid/                       # Casos de teste com violações sintáticas/léxicas
-│   │   ├── 01_illegal_characters.tonto
-│   │   ├── 02_invalid_identifiers.tonto
-│   │   └── 03_invalid_datatypes.tonto
-│   └── validation/                    # Conjunto oficial de ontologias em TONTO
-│       ├── car-example/
-│       ├── food-allergy-example/
-│       ├── hospital-model/
-│       ├── ontology-design-patterns-em-tonto/
-│       ├── pizzaria-model/
-│       └── tdah-example/
+│   ├── design-pattern/                # Exemplos dos 6 padrões de projeto ontológicos (ODPs)
+│   ├── valid/                         # Modelos válidos para testes sintáticos e semânticos
+│   ├── invalid/                       # Casos de teste com violações léxicas, sintáticas e semânticas
+│   └── validation/                    # Conjunto oficial de ontologias em TONTO da disciplina
 ├── src/
 │   └── tontoc/
 │       ├── __init__.py                # Exportação da API pública do pacote
+│       ├── __main__.py                # Ponto de entrada via `python -m tontoc`
 │       ├── args.py                    # Parser de argumentos CLI (--no-color, arquivos/diretórios)
 │       ├── cli.py                     # Ponto de entrada da aplicação CLI
 │       ├── colors.py                  # Formatação ANSI com suporte a NO_COLOR
 │       ├── diagnose.py                # Modelo base unificado para emissão de diagnósticos
-│       ├── frontend.py                # Pipeline integrado (CompilerFrontend)
-│       ├── lib.py                     # Fachada pública da função analyze()
+│       ├── frontend.py                # Pipeline integrado (CompilerFrontend e CompilationResult)
+│       ├── lib.py                     # Função pública analyze()
+│       ├── pattern_reporter.py        # Gerador do relatório de ODPs, avisos e erros
 │       ├── reader.py                  # Leitor de arquivos e busca recursiva de diretórios
-│       ├── reporter.py                # Gerador da Síntese Sintática e Detalhamento
 │       ├── lexer/                     # Núcleo Léxico (PLY Lex)
 │       │   ├── __init__.py
 │       │   ├── analyzer.py            # Motor LexerAnalyzer e TokenStream
 │       │   ├── diagnose.py            # Diagnósticos e erros léxicos
-│       │   └── rules.py               # Tabela de tokens, expressões regulares e palavras-chave
+│       │   ├── rules.py               # Tabela de tokens, expressões regulares e palavras-chave
+│       │   └── types.py               # Tipagem e estrutura de tokens
 │       ├── parser/                    # Núcleo Sintático (PLY Yacc - LALR(1))
 │       │   ├── __init__.py
-│       │   ├── analyzer.py            # Motor ParserAnalyzer e despacho LALR(1)
+│       │   ├── analyzer.py            # Analisador sintático LALR(1)
 │       │   ├── ast.py                 # Definição dos nós da AST
 │       │   ├── builder.py             # Construtores auxiliares para genset e relações
 │       │   ├── diagnose.py            # Diagnósticos de erro sintático
 │       │   ├── kinds.py               # Enumeração de tipos de falhas sintáticas
-│       │   ├── recovery.py            # Mecanismos de recuperação e heurísticas de p_error
+│       │   ├── recovery.py            # Recuperação de erros sintáticos (p_error)
 │       │   └── rules.py               # Regras BNF e precedência gramatical
-│       └── semantics/                 # Núcleo Semântico
+│       └── semantics/                 # Núcleo Semântico e Validação de ODPs
 │           ├── __init__.py
 │           ├── analyzer.py            # Motor SemanticAnalyzer
 │           ├── constants.py           # Definição de tipos primitivos e estereótipos
-│           ├── context.py             # Contexto de símbolos e gerenciamento de estado
-│           ├── diagnose.py            # Diagnósticos semânticos (tipos, herança, escopo)
-│           ├── kinds.py               # Enumeração de erros semânticos
+│           ├── context.py             # Contexto de símbolos, padrões e diagnósticos
+│           ├── diagnose.py            # Diagnósticos semânticos (erros e avisos)
+│           ├── kinds.py               # Enumeração de erros e avisos semânticos/ODP
+│           ├── patterns.py            # Modelos PatternFinding e PatternStatus
 │           ├── rule.py                # Classe base SemanticRule
 │           ├── symbols.py             # Tabela de símbolos e escopos por pacote
 │           └── rules/                 # Regras modulares de validação
@@ -223,7 +192,14 @@ tontoc/
 │               ├── imports.py         # Checagem de importações
 │               ├── packages.py        # Checagem de escopo de pacotes
 │               ├── references.py      # Resolução de referências de tipo
-│               └── relations.py       # Checagem de domínio e contradomínio de relações
+│               ├── relations.py       # Checagem de domínio e contradomínio de relações
+│               └── patterns/          # Regras de validação dos 6 ODPs
+│                   ├── __init__.py
+│                   ├── base.py        # Escopo de padrões e coerção de cardinalidades
+│                   ├── genset.py      # Base de coerção e síntese para padrões de genset
+│                   ├── genset_patterns.py # Subkind, Role, Phase e RoleMixin Pattern
+│                   ├── mode.py        # Mode Pattern
+│                   └── relator.py     # Relator Pattern
 ├── pyproject.toml                     # Metadados do projeto e dependências (PLY)
 └── README.md
 ```
@@ -236,64 +212,69 @@ Para avaliar o analisador sem a necessidade de instalar dependências ou clonar 
 
 🔗 **[https://tontoc-webrunner.vercel.app/](https://tontoc-webrunner.vercel.app/)**
 
-A versão web executa o núcleo do compilador diretamente no navegador utilizando **WebAssembly (Pyodide)**. A interface disponibiliza editor de código com carregamento de exemplos pré-configurados, suporte a upload de arquivos `.tonto` e exibição instantânea da tabela de síntese e diagnósticos da análise sintática-semântica.
+A versão web executa o núcleo do compilador diretamente no navegador utilizando **WebAssembly (Pyodide)**. A interface disponibiliza editor de código com carregamento de exemplos pré-configurados, suporte a upload de arquivos `.tonto` e exibição instantânea do relatório de padrões ontológicos (ODPs), avisos de coerção/sobrecarregamento e diagnósticos de erro.
 
 ---
 
 ## Saídas e Relatórios Gerados
 
-A saída do `tontoc` atende estritamente às duas visualizações exigidas no trabalho:
+A saída do `tontoc` organiza os resultados da análise em três seções complementares, atendendo aos requisitos de identificação de padrões completos, padrões incompletos por sobrecarregamento e tratamento de erros por coerção:
 
-### 1. Tabela de Síntese Sintática
-Apresenta o sumário quantitativo consolidado dos construtos presentes na ontologia inspecionada:
+### 1. Análise Semântica de Padrões (ODPs)
+Apresenta um resumo com os totais seguido pela lista dos **Padrões Completos** (incluindo eventuais coerções aplicadas) e dos **Padrões Incompletos** identificados por sobrecarregamento:
 
 ```text
---- Tabela de Síntese Sintática ---
+--- Análise Semântica de Padrões (ODPs) ---
 
 Categoria                                  Quantidade
 ------------------------------------------------------
-Pacotes declarados                         1         
-Classes declaradas                         2         
-Classes enumeradas (enum)                  1         
-Declarações de tipos (datatype)            1         
-Generalizações (genset)                    1         
-Relações internas (em classes)             1         
-Relações externas                          0         
-Instâncias identificadas                   2         
+Padrões completos identificados            2         
+Padrões incompletos identificados          1         
+Coerções aplicadas                         2         
+Sobrecarregamentos identificados           1         
 Erros                                      0         
+
+• Padrões Completos Identificados:
+  - Relator Pattern (Consulta_Medica) [coergido]: [Consulta_Medica, Paciente, Medico]
+      coerção: @mediation -> Paciente: cardinalidade de destino [1] coergida para [1..*]
+  - Role Pattern (Paciente_E_Funcionario) [coergido]: [Pessoa, Paciente, FuncionarioDaUBS, Paciente_E_Funcionario]
+      coerção: modificador 'disjoint' removido por coerção
+
+• Padrões Incompletos Identificados (Sobrecarregamento):
+  - Phase Pattern (PessoaPhaseGenset) [sobrecarregado]: [Pessoa, Crianca, Adolescente, Adulto, Idoso, PessoaPhaseGenset]
+      sobrecarregamento: genset 'PessoaPhaseGenset' [disjoint] sintetizado para 'Pessoa'
 ```
 
-### 2. Detalhamento dos Construtos (Quantos e Quais)
-Apresenta a lista qualificada discriminando o nome e as propriedades de cada estrutura encontrada:
+### 2. Lista de Avisos (Coerções e Sobrecarregamentos)
+Sempre que uma coerção é aplicada ou um padrão incompleto é identificado por sobrecarregamento, o compilador emite avisos (`warning`) com localização exata e sugestão de correção:
 
 ```text
---- Detalhamento dos Construtos (Quantos e Quais) ---
+--- Lista de Avisos (Coerções e Sobrecarregamentos) ---
 
-• Pacotes e Classes:
-  [Pacote] Empresa (2 classe(s)):
-    - Funcionario [kind]
-    - Departamento [kind]
+warning: Cardinalidade de destino '[1]' inválida em '@mediation -> Paciente' do relator 'Consulta_Medica' (coergida para '[1..*]')
+  --> consulta-medica.tonto: Linha 14, Coluna 30
+    |
+ 14 |     @mediation [1..*] -- [1] Paciente
+    |                              ^^^^^^^^
+    = Sugestão: Use '[1..*]' como cardinalidade de destino em '@mediation -> Paciente'.
 
-• Declarações de Tipos (datatype):
-  - datatype Endereco (2 atributo(s))
-      rua: string
-      numero: number
+warning: Genset 'Paciente_E_Funcionario' do padrão Role Pattern não permite 'disjoint' (removido por coerção)
+  --> funcionario-da-ubs.tonto: Linha 33, Coluna 26
+    |
+ 33 | disjoint complete genset Paciente_E_Funcionario {
+    |                          ^^^^^^^^^^^^^^^^^^^^^^
+    = Sugestão: Remova o modificador 'disjoint' do genset 'Paciente_E_Funcionario'.
 
-• Relações Internas (declaradas nas classes):
-  - Na classe Funcionario: @componentOf [1] <>-- [1..*] Departamento
-
-• Relações Externas:
-  (nenhuma relação externa declarada)
-
-• Generalizações (gensets):
-  - genset Equipe: general=Departamento, specifics=(Funcionario)
-
-• Classes Enumeradas (enum):
-  - enum Status: {Ativo, Inativo}
+warning: Padrão Phase Pattern incompleto em 'Pessoa': genset ausente (sintetizado 'PessoaPhaseGenset' [disjoint])
+  --> pessoa.tonto: Linha 4, Coluna 6
+   |
+ 4 | kind Pessoa {
+   |      ^^^^^^
+   = Sugestão: Declare explicitamente o genset 'PessoaPhaseGenset' para 'Pessoa'.
 ```
 
-### 3. Relatório de Erros e Sugestões Contextualizadas
-Quando são detectadas inconsistências sintáticas ou semânticas, o compilador emite diagnósticos ricos indicando o arquivo, a linha, a coluna, o trecho sublinhado e uma sugestão corretiva prática:
+### 3. Lista de Erros e Sugestões
+Quando são detectados erros léxicos, sintáticos ou semânticos que não podem ser corrigidos por coerção, o compilador emite diagnósticos indicando o arquivo, a linha, a coluna, o trecho sublinhado e uma sugestão de correção:
 
 ```text
 --- Lista de Erros e Sugestões ---
@@ -319,3 +300,14 @@ error: Caractere ilegal '$'
    |     ^
    = Sugestão: Remova o caractere '$' ou substitua-o por um caractere válido na especificação.
 ```
+
+---
+
+## Conjunto de Exemplos e Validação
+
+O diretório `examples/` reúne quatro suítes de modelos em TONTO utilizadas para validar todas as etapas do compilador:
+
+- **`examples/design-pattern/`**: Exemplos dedicados aos seis padrões de projeto ontológicos do Trabalho 3 (`01_subkind_pattern.tonto`, `02_role_pattern.tonto`, `03_phase_pattern.tonto`, `04_relator_pattern.tonto`, `05_mode_pattern.tonto` e `06_role_mixin_pattern.tonto`).
+- **`examples/valid/`**: Modelos válidos cobrindo datatypes, classes, relações, estereótipos, gensets, instâncias e atributos com nomes reservados.
+- **`examples/invalid/`**: Casos de teste negativos exercitando erros léxicos, sintáticos e semânticos (caracteres ilegais, identificadores e datatypes malformados, arquivos vazios e imports indefinidos).
+- **`examples/validation/`**: Conjunto oficial de ontologias da disciplina (`car-example`, `food-allergy-example`, `hospital-model`, `ontology-design-patterns-em-tonto`, `pizzaria-model`, `tdah-example` e `attribute-name-conflict`), incluindo projetos distribuídos em múltiplos arquivos e versões em monobloco.
